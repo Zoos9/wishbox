@@ -66,6 +66,17 @@ export function Finder() {
                 <Avatar name={p.name} color={p.color} size={44} />
                 <span className="grow"><b>{p.name}</b><small>{when} · {days}</small></span>
               </div>
+              {data.groupMembers.filter((m) => m.user_id === uid && m.status === 'invited').map((m) => {
+                const g = data.groups.find((x) => x.id === m.group_id);
+                const it = g && data.items.find((i) => i.id === g.item_id);
+                if (!g || !it || (p.kind === 'u' ? it.owner_id !== p.id : it.kid_id !== p.id)) return null;
+                return (
+                  <a key={m.group_id} className="note-card" href={'#/group/' + it.id} style={{ background: 'var(--grape-soft)', color: 'var(--grape-dark)' }}>
+                    <Icon name="users" size={24} />
+                    <span>{data.profiles[g.organizer_id]?.display_name ?? 'Someone'} asked you to chip in on "{it.title}". Tap to answer.</span>
+                  </a>
+                );
+              })}
               {n.open.length === 0 ? (
                 <p className="hint">Nothing open on {possessive(p.name)} list for this. <a href={listHref}>See the list</a> or ask around.</p>
               ) : (

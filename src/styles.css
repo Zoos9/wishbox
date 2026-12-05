@@ -270,8 +270,7 @@ details.card summary { cursor: pointer; list-style-position: inside; }
 .finder-actions { display: flex; gap: 8px; }
 /* Keeps a pale avatar visible on a pale header. */
 .avatar-ring { border-radius: 50%; box-shadow: 0 0 0 3px var(--white); display: inline-flex; flex-shrink: 0; }
-/* Small phones: one wide row per person so names don't get cut off. */
+/* Small phones: let names wrap instead of getting cut off. */
 @media (max-width: 379px) {
-  .people { grid-template-columns: minmax(0, 1fr); }
-  .person-top b { white-space: normal; }
+  .person-top b { white-space: normal; overflow-wrap: anywhere; }
 }

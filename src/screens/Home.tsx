@@ -83,7 +83,7 @@ export function Home() {
         {(xmasSoon || bdayCards.length > 0) && others.length > 0 && (
           <div className="occasions" aria-label="Coming up">
             {[
-              ...bdayCards.map((b) => ({ key: b.person.key, days: b.days, unit: b.days === 1 ? 'day' : 'days', title: possessive(b.person.name) + ' birthday', sub: b.days === 0 ? 'Today!' : b.done ? "You're covered" : "You haven't picked yet", href: `#/${b.person.kind === 'u' ? 'p' : 'k'}/${b.person.id}?for=birthday`, tone: 'bday' })),
+              ...bdayCards.map((b) => ({ key: b.person.key, days: b.days, unit: b.days === 1 ? 'day' : 'days', title: possessive(b.person.name) + ' birthday', sub: b.days === 0 ? 'Today!' : b.done ? "You're covered" : 'Not picked yet', href: `#/${b.person.kind === 'u' ? 'p' : 'k'}/${b.person.id}?for=birthday`, tone: 'bday' })),
               ...(xmasSoon ? [{ key: 'xmas', days: xDays, unit: xmas ? (xDays === 1 ? 'sleep' : 'sleeps') : xDays === 1 ? 'day' : 'days', title: 'Christmas', sub: `${xCovered} of ${others.length} covered`, href: '#/finder', tone: 'xmas' }] : []),
             ].sort((a, z) => a.days - z.days).map((o) => (
               <a key={o.key} className={'occasion occasion-' + o.tone} href={o.href ? o.href : undefined}>
@@ -135,7 +135,7 @@ export function Home() {
             })}
             {needs.some((n) => n.open.length > 0) && (
               <a className="btn btn-primary btn-block" href="#/finder">
-                <Icon name="gift" /> Pick gifts for {needs.length === 1 ? needs[0].person.name : 'everyone'} in one place
+                <Icon name="gift" /> Pick gifts for {needs.length === 1 ? needs[0].person.name : 'everyone'}
               </a>
             )}
           </section>
