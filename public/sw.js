@@ -1,7 +1,7 @@
 // Wishbox service worker: makes the app installable and quick to open.
 // Pages: network first (so updates show up), falling back to cache offline.
 // Built assets (hashed names): cache first. Never caches API calls.
-const CACHE = 'wishbox-v1';
+const CACHE = 'wishbox-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icons/icon-192.png'])));
@@ -17,9 +17,10 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/version.json')) return;
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then((res) => {
+      fetch(req, { cache: 'no-store' }).then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put('./', copy));
         return res;
