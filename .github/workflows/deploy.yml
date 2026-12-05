@@ -103,6 +103,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           npx --yes $SUPABASE_CLI functions deploy unfurl --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
+          npx --yes $SUPABASE_CLI functions deploy import-list --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
           npx --yes $SUPABASE_CLI functions deploy account --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
 
   deploy:

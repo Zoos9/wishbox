@@ -171,6 +171,12 @@ export function ItemForm({ editId }: { editId?: string }) {
             )}
           </div>
           <span className="hint">No link? Just type an idea below, like "something for the garden".</span>
+          {!editing && (
+            <button type="button" className="link-btn" style={{ alignSelf: 'flex-start', padding: 0 }}
+              onClick={() => go(target.startsWith('k:') ? 'import?kid=' + target.slice(2) : 'import')}>
+              Got a whole wish list or lots of links? Import them all at once
+            </button>
+          )}
         </div>
 
         {(looking || found) && (

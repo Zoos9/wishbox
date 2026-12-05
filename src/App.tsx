@@ -8,6 +8,7 @@ import { FamilyStep, NameStep } from './screens/Onboarding';
 import { Home } from './screens/Home';
 import { ListScreen } from './screens/ListScreen';
 import { ItemForm } from './screens/ItemForm';
+import { ImportList } from './screens/ImportList';
 import { Shopping } from './screens/Shopping';
 import { Events } from './screens/Events';
 import { Family } from './screens/Family';
@@ -37,7 +38,11 @@ export function App() {
     const q = new URLSearchParams(window.location.search);
     const shared = q.get('url') || q.get('text') || q.get('title');
     if (shared) {
-      window.history.replaceState(null, '', window.location.pathname + '#/add?url=' + encodeURIComponent(shared));
+      // A whole Amazon list goes to the importer, anything else to "New wish".
+      const all = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join(' ');
+      const isList = /amazon\.[a-z.]+\/(hz\/wishlist|wishlist|registry)/i.test(all) || (all.match(/https?:\/\//g) ?? []).length > 1;
+      const dest = isList ? '#/import?text=' + encodeURIComponent(all) : '#/add?url=' + encodeURIComponent(shared);
+      window.history.replaceState(null, '', window.location.pathname + dest);
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     }
   }, []);
@@ -107,6 +112,8 @@ export function App() {
       screen = route[1] === 'new' ? <AddKid /> : <KidSettings key={route[1]} kidId={route[1]} />; break;
     case 'add':
       screen = <ItemForm key={window.location.hash} />; break;
+    case 'import':
+      screen = <ImportList key={window.location.hash} />; break;
     case 'edit':
       screen = <ItemForm key={'e' + route[1]} editId={route[1]} />; break;
     case 'shopping':

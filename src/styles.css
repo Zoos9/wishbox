@@ -180,3 +180,11 @@ textarea.input { resize: vertical; min-height: 72px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- import a list ---------- */
+.import-row { padding: 10px 12px; }
+.tick { width: 26px; height: 26px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--line); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--white); }
+.option[aria-checked="true"] .tick { background: var(--grape); box-shadow: none; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sticky-bottom { position: sticky; bottom: calc(12px + var(--safe-b)); z-index: 2; }
+details.card summary { cursor: pointer; list-style-position: inside; }

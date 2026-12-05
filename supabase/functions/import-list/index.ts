@@ -1,0 +1,241 @@
+// Reads a shared Amazon wish list and returns every item on it (name, link,
+// photo, price, how many, comment), so a whole list can come into Wishbox in
+// one go. The list must be Public or Shared in Amazon; private lists and bot
+// checks come back as { blocked: true } and the app explains what to do.
+// Only signed-in family members can call it (verify_jwt).
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const MAX_BYTES = 3_000_000;
+const MAX_PAGES = 12;
+const MAX_ITEMS = 300;
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+}
+
+function blockedHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) return true;
+  if (h.includes(':')) return true;
+  return false;
+}
+
+// Only Amazon's own sites and its short links.
+function amazonHost(host: string): boolean {
+  const h = host.toLowerCase();
+  return /(^|\.)amazon\.(com|ca|co\.uk|de|fr|it|es|com\.au|com\.mx|co\.jp|in|nl|se|pl|com\.br|sg|ae|sa|com\.tr|com\.be|eg)$/.test(h) ||
+    h === 'a.co' || h === 'amzn.to' || h === 'amzn.com' || h === 'www.amzn.com';
+}
+
+function decode(s: string): string {
+  return s
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;|&apos;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/\s+/g, ' ').trim();
+}
+
+function toPrice(v: unknown): number | undefined {
+  if (v == null) return undefined;
+  const n = Number(String(v).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) && n > 0 && n < 1_000_000 ? Math.round(n * 100) / 100 : undefined;
+}
+
+async function get(url: URL): Promise<{ url: URL; status: number; html: string }> {
+  let current = url;
+  for (let hop = 0; hop < 6; hop++) {
+    const res = await fetch(current, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        'User-Agent': UA,
+        'Accept': 'text/html,application/xhtml+xml',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Cookie': 'i18n-prefs=USD; lc-main=en_US',
+      },
+    });
+    const loc = res.headers.get('location');
+    if (res.status >= 300 && res.status < 400 && loc) {
+      await res.body?.cancel();
+      const next = new URL(loc, current);
+      if (next.protocol !== 'https:' && next.protocol !== 'http:') throw new Error('bad redirect');
+      if (blockedHost(next.hostname) || !amazonHost(next.hostname)) throw new Error('not amazon');
+      current = next;
+      continue;
+    }
+    const reader = res.body!.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (size < MAX_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+    reader.cancel().catch(() => {});
+    const html = new TextDecoder().decode(new Uint8Array(await new Blob(chunks).arrayBuffer()));
+    return { url: current, status: res.status, html };
+  }
+  throw new Error('too many redirects');
+}
+
+export interface ListItem {
+  title: string;
+  url: string | null;
+  image: string | null;
+  price: number | null;
+  quantity: number;
+  note: string | null;
+}
+
+function attr(tag: string, name: string): string | undefined {
+  const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag);
+  return m ? (m[1] ?? m[2]) : undefined;
+}
+
+/** Bigger product photo than the wish list thumbnail. */
+function bigImage(src: string): string {
+  return src.replace(/\._[A-Z0-9_,]+_\.(jpg|jpeg|png|webp)$/i, '._SL500_.$1');
+}
+
+export function parseItems(html: string, base: URL): ListItem[] {
+  const out: ListItem[] = [];
+  // Each wish is an <li ... class="... g-item-sortable ..."> block.
+  const starts: number[] = [];
+  const re = /<li\b[^>]*g-item-sortable[^>]*>/gi;
+  let m;
+  while ((m = re.exec(html))) starts.push(m.index);
+  for (let i = 0; i < starts.length; i++) {
+    const block = html.slice(starts[i], starts[i + 1] ?? starts[i] + 60000);
+    const li = /<li\b[^>]*>/i.exec(block)![0];
+
+    const nameTag = /<a\b[^>]*id=["']itemName_[^"']*["'][^>]*>/i.exec(block)?.[0];
+    let title = nameTag ? attr(nameTag, 'title') : undefined;
+    if (!title) {
+      const t = /id=["']itemName_[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|span)>/i.exec(block)?.[1];
+      if (t) title = t;
+    }
+    title = title ? decode(title).slice(0, 200) : '';
+    if (!title) continue; // deleted / unavailable entries
+
+    let url: string | null = null;
+    const href = nameTag ? attr(nameTag, 'href') : undefined;
+    if (href) {
+      try {
+        const u = new URL(decode(href), base);
+        // Keep just /dp/ASIN so links are short and clean.
+        const asin = /\/dp\/([A-Z0-9]{10})/i.exec(u.pathname)?.[1];
+        url = asin ? `${u.origin}/dp/${asin}` : u.toString();
+      } catch { /* ignore */ }
+    }
+    if (!url) {
+      const asin = /ASIN:([A-Z0-9]{10})\|/i.exec(decode(attr(li, 'data-reposition-action-params') ?? ''))?.[1];
+      if (asin) url = `${base.origin}/dp/${asin}`;
+    }
+
+    let price = toPrice(/id=["']itemPrice_[^"']*["'][^>]*>[\s\S]{0,200}?class=["']a-offscreen["'][^>]*>([^<]+)</i.exec(block)?.[1]);
+    if (price == null) {
+      const dp = attr(li, 'data-price');
+      if (dp && !/infinity/i.test(dp)) price = toPrice(dp);
+    }
+    if (price == null) price = toPrice(/itemUsedAndNewPrice[^>]*>([^<]+)</i.exec(block)?.[1]);
+
+    let image: string | null = null;
+    const imgTag = /id=["']itemImage_[^"']*["'][\s\S]{0,600}?(<img\b[^>]*>)/i.exec(block)?.[1];
+    const src = imgTag ? attr(imgTag, 'src') : undefined;
+    if (src && /^https:\/\//.test(src) && !/no_image|transparent-pixel|grey-pixel/i.test(src)) image = bigImage(decode(src));
+
+    const wants = Number(/id=["']itemRequested_[^"']*["'][^>]*>\s*(\d+)/i.exec(block)?.[1] ?? '1');
+    const has = Number(/id=["']itemPurchased_[^"']*["'][^>]*>\s*(\d+)/i.exec(block)?.[1] ?? '0');
+    const quantity = Math.min(99, Math.max(1, (wants || 1) - (has || 0)));
+    const comment = /id=["']itemComment_[^"']*["'][^>]*>([\s\S]*?)<\/span>/i.exec(block)?.[1];
+    const note = comment ? decode(comment).slice(0, 500) || null : null;
+
+    out.push({ title, url, image, price: price ?? null, quantity, note });
+  }
+  return out;
+}
+
+export function nextPage(html: string, base: URL): URL | null {
+  const m = /data-a-state=(?:"|')\{(?:&quot;|")key(?:&quot;|"):(?:&quot;|")scrollState(?:&quot;|")\}(?:"|')[^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  if (!m) return null;
+  try {
+    const state = JSON.parse(m[1]);
+    if (!state.lastEvaluatedKey || !state.showMoreUrl) return null;
+    return new URL(state.showMoreUrl, base);
+  } catch {
+    return null;
+  }
+}
+
+function listName(html: string): string | null {
+  const m = /id=["']profile-list-name["'][^>]*>([\s\S]*?)<\/span>/i.exec(html);
+  return m ? decode(m[1]).slice(0, 100) || null : null;
+}
+
+function isWishlistPath(u: URL): boolean {
+  return /\/(hz\/wishlist\/ls|wishlist\/ls|registry\/wishlist|gp\/registry\/wishlist|hz\/wishlist\/genericItemsPage)\//i.test(u.pathname + '/') ||
+    /\/hz\/wishlist\//i.test(u.pathname);
+}
+
+function blockedPage(html: string): boolean {
+  return /validateCaptcha|Type the characters you see|api-services-support@amazon\.com/i.test(html);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+
+  let url: URL;
+  try {
+    const body = await req.json();
+    url = new URL(String(body?.url ?? '').trim());
+  } catch {
+    return json({ error: 'Send {"url": "https://..."}' }, 400);
+  }
+  if (!/^https?:$/.test(url.protocol) || blockedHost(url.hostname) || !amazonHost(url.hostname)) {
+    return json({ notList: true, finalUrl: url.toString() });
+  }
+
+  try {
+    url.protocol = 'https:';
+    let page = await get(url);
+    if (!isWishlistPath(page.url)) return json({ notList: true, finalUrl: page.url.toString() });
+    // Ask for the plain list view, which carries every field we read.
+    if (!page.url.searchParams.has('viewType')) {
+      const lv = new URL(page.url);
+      lv.searchParams.set('viewType', 'list');
+      lv.searchParams.set('language', 'en_US');
+      page = await get(lv);
+    }
+    if (blockedPage(page.html)) return json({ blocked: true, reason: 'robot', items: [] });
+
+    const name = listName(page.html);
+    const items: ListItem[] = parseItems(page.html, page.url);
+    let next = nextPage(page.html, page.url);
+    for (let n = 1; next && n < MAX_PAGES && items.length < MAX_ITEMS; n++) {
+      const more = await get(next);
+      if (blockedPage(more.html)) break;
+      items.push(...parseItems(more.html, more.url));
+      next = nextPage(more.html, more.url);
+    }
+
+    if (items.length === 0) {
+      // Private lists send people to sign in; empty lists have an end marker.
+      const empty = page.status < 400 && /endOfListMarker/i.test(page.html);
+      return json({ blocked: !empty, reason: empty ? 'empty' : 'private', name, items: [] });
+    }
+    // Same product twice (e.g. two sizes saved): keep both, they have different notes.
+    return json({ name, items: items.slice(0, MAX_ITEMS), more: !!next });
+  } catch (e) {
+    return json({ blocked: true, reason: 'error', error: e instanceof Error ? e.message : String(e), items: [] });
+  }
+});

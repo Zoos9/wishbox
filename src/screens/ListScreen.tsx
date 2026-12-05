@@ -131,14 +131,19 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
         </div>
 
         {canEdit && (
-          <button className="btn btn-soft btn-block" onClick={() => go(kind === 'k' ? `add?kid=${id}` : 'add')}>
-            <Icon name="plus" /> {kind === 'k' && !mine ? `Add a wish for ${person.name}` : 'Add a wish'}
-          </button>
+          <div className="row">
+            <button className="btn btn-soft grow" onClick={() => go(kind === 'k' ? `add?kid=${id}` : 'add')}>
+              <Icon name="plus" /> {kind === 'k' && !mine ? `Add for ${person.name}` : 'Add a wish'}
+            </button>
+            <button className="btn btn-white" onClick={() => go(kind === 'k' ? `import?kid=${id}` : 'import')}>
+              <Icon name="down" /> Import a list
+            </button>
+          </div>
         )}
 
         {all.length === 0 ? (
           <Empty title={mine ? 'Your list is empty' : `${person.name} hasn't added wishes yet`} mood={mine ? 'happy' : 'sleep'}>
-            <p>{mine ? 'Paste a link from any store, or just type an idea.' : 'Check back soon. Boxy will keep an eye out.'}</p>
+            <p>{mine ? 'Paste a link from any store, type an idea, or import a whole Amazon wish list.' : 'Check back soon. Boxy will keep an eye out.'}</p>
           </Empty>
         ) : shown.length === 0 ? (
           <p className="hint center">Nothing here with that filter.</p>
