@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, Boxy, Empty, Header, Icon, Nav, Sheet, Thumb } from '../components/ui';
+import { Avatar, Boxy, Empty, Header, Icon, Nav, Sheet, Thumb, useConfirm } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { confetti } from './ClaimSheet';
 import { back, money } from '../lib';
 
 export function GroupGift({ itemId }: { itemId: string }) {
   const { data, session, personFor, reload, toast, nameOf } = useStore();
+  const [confirmEl, confirm] = useConfirm();
   const [inviting, setInviting] = useState(false);
   const [amount, setAmount] = useState<string | null>(null);
   const [editNote, setEditNote] = useState<string | null>(null);
@@ -149,7 +150,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
                   <button className="btn btn-white grow" onClick={() => setTarget(goal != null ? String(goal) : '')}>Set the total</button>
                 </div>
                 <button className="link-btn" style={{ color: '#B3261E' }} disabled={busy}
-                  onClick={() => { if (window.confirm('Cancel this group gift? The wish becomes up for grabs again.')) act(async () => { must(await supabase.from('gift_groups').delete().eq('id', group.id)); back('shopping'); }, 'Group gift cancelled'); }}>
+                  onClick={async () => { if (await confirm({ title: 'Cancel this group gift?', body: 'The wish becomes up for grabs again.', yes: 'Cancel it', no: 'Keep it', danger: true })) act(async () => { must(await supabase.from('gift_groups').delete().eq('id', group.id)); back('shopping'); }, 'Group gift cancelled'); }}>
                   Cancel the group gift
                 </button>
               </div>
@@ -217,6 +218,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
           </button>
         </Sheet>
       )}
+      {confirmEl}
     </>
   );
 }

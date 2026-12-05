@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../supabase';
 import { Boxy, Icon } from '../components/ui';
 import { isStandalone, signInWithPass } from '../pass';
+import { StringLights } from '../components/Festive';
+import { appTheme } from '../theme';
 
 const PENDING_INVITE = 'wishbox-pending-invite';
 const LAST_USER = 'wishbox-username';
@@ -74,10 +76,12 @@ export function SignIn({ inviteCode, kidCode }: { inviteCode: string | null; kid
     }
   }, [inviteCode, kidCode]);
 
+  const xmas = appTheme() === 'christmas';
   return (
     <main className="screen no-nav">
-      <div className="welcome">
-        <Boxy size={120} mood="happy" bounce label="Boxy, the Wishbox mascot" />
+      <div className={'welcome' + (xmas ? ' welcome-xmas' : '')}>
+        {xmas && <StringLights />}
+        <Boxy size={120} mood="happy" bounce label="Boxy, the Wishbox mascot" outfit={xmas ? 'santa' : 'none'} />
         <span className="brand">wishbox</span>
         <p>Wish big. Spoil nothing.</p>
       </div>

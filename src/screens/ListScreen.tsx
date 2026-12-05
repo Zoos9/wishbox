@@ -6,7 +6,7 @@ import { ClaimSheet } from './ClaimSheet';
 import { ageOn, back, go, itemState, nextBirthday, possessive, queryParam, shortDate } from '../lib';
 import type { Item, Occasion } from '../types';
 import { Balloons, Bunting } from '../components/Festive';
-import { daysToBirthday, listTheme } from '../theme';
+import { appTheme, daysToBirthday, listTheme } from '../theme';
 
 type Filter = 'all' | 'open' | 'cheap' | Occasion;
 
@@ -72,13 +72,13 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const sub = [
     age != null ? `Age ${age}` : null,
     bday ? `Birthday ${shortDate(bday)}` : null,
-    `${all.length} ${all.length === 1 ? 'wish' : 'wishes'}`,
   ].filter(Boolean).join(' · ');
 
   const managers = data.kidManagers.filter((m) => m.kid_id === id).map((m) => m.user_id === uid ? 'you' : data.profiles[m.user_id]?.display_name || 'someone');
 
   // Someone else's list wears the outfit of what's coming up for them (or the occasion filter picked).
-  const theme = mine ? null : listTheme(person, filter);
+  // My own list dresses up for Christmas too.
+  const theme = mine ? (appTheme() === 'christmas' ? 'christmas' : null) : listTheme(person, filter);
   const toBday = daysToBirthday(person);
   const zone = theme === 'christmas' ? 'Elf zone.' : theme === 'birthday' ? 'Party zone.' : 'Secret zone.';
 
@@ -87,7 +87,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   return (
     <>
       <main className={'screen' + (theme ? ' list-' + theme : '')}>
-        <div className={'hero' + (theme ? ' hero-' + theme : '')} style={{ background: mine ? 'var(--grape-soft)' : theme ? undefined : person.color }}>
+        <div className={'hero' + (theme ? ' hero-' + theme : '')} style={{ background: theme ? undefined : mine ? 'var(--grape-soft)' : person.color }}>
           {theme === 'birthday' && <Bunting />}
           <div className="top">
             {!(mine && kind === 'u') && (
@@ -95,13 +95,14 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
                 <Icon name="back" stroke={2.4} />
               </button>
             )}
-            <Avatar name={person.name} color={mine ? person.color : '#FFFFFF'} size={52} />
+            {/* In a dressed-up header Boxy stands in for the avatar, so the title gets room. */}
+            {!theme && <span className="avatar-ring"><Avatar name={person.name} color={mine ? person.color : '#FFFFFF'} size={48} /></span>}
             <div className="top-text">
               <h1 style={{ fontSize: 26 }}>{title}</h1>
-              <span className="top-sub">{kind === 'k' && managers.length ? `${sub} · managed by ${managers.join(' and ')}` : sub}</span>
+              {sub && <span className="top-sub">{sub}</span>}
             </div>
-            {theme === 'christmas' && <Boxy size={76} outfit="santa" />}
-            {theme === 'anytime' && <Boxy size={64} />}
+            {theme === 'christmas' && <Boxy size={60} outfit="santa" mood={mine ? 'shy' : 'happy'} />}
+            {theme === 'anytime' && <Boxy size={56} />}
           </div>
           {theme === 'birthday' && (
             <div className="party-row">
@@ -121,18 +122,18 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           )}
           {mine ? (
             <div className="banner">
-              <Boxy size={40} mood="shy" />
+              {theme ? <Icon name="eyeOff" size={18} /> : <Boxy size={40} mood="shy" />}
               <span><b>Surprise shield is on.</b> Boxy won't peek and neither can you. Nobody can tell you what's been claimed.</span>
             </div>
           ) : person.managed ? (
             <div className="banner">
               <Icon name="eye" size={18} />
-              Parent view: you can see claims. {person.name} can't.
+              <span><b>Parent view.</b> You can see claims, {person.name} can't.{managers.length ? ` Managed by ${managers.join(' and ')}.` : ''}</span>
             </div>
           ) : (
             <div className="banner">
               <Icon name="eyeOff" size={18} />
-              {zone} {person.name} can't {theme === 'birthday' ? 'peek' : 'see any of this'}.
+              <span><b>{zone}</b> {person.name} can't see who's getting what.</span>
             </div>
           )}
         </div>

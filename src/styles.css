@@ -268,3 +268,10 @@ details.card summary { cursor: pointer; list-style-position: inside; }
 .finder-wish { background: var(--ground); border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
 .finder-wish-main { display: flex; gap: 12px; align-items: center; border: 0; background: none; padding: 0; text-align: left; color: inherit; width: 100%; }
 .finder-actions { display: flex; gap: 8px; }
+/* Keeps a pale avatar visible on a pale header. */
+.avatar-ring { border-radius: 50%; box-shadow: 0 0 0 3px var(--white); display: inline-flex; flex-shrink: 0; }
+/* Small phones: one wide row per person so names don't get cut off. */
+@media (max-width: 379px) {
+  .people { grid-template-columns: minmax(0, 1fr); }
+  .person-top b { white-space: normal; }
+}

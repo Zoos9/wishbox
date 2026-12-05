@@ -1,5 +1,6 @@
 import { useStore } from '../store';
 import { Avatar, Boxy, Icon, Nav } from '../components/ui';
+import { appTheme } from '../theme';
 import { ageOn, daysBetween, daysUntilChristmas, nextBirthday, possessive, shortDate } from '../lib';
 
 export function Events() {
@@ -18,13 +19,13 @@ export function Events() {
       <main className="screen">
         <div className="top"><div className="top-text"><h1>Coming up</h1></div></div>
 
-        <div className="countdown">
-          <div className="countdown-num"><b>{xmasDays}</b><small>{xmasDays === 1 ? 'DAY' : 'DAYS'}</small></div>
+        <a className="countdown" href="#/finder" style={{ textDecoration: 'none' }}>
+          <div className="countdown-num"><b>{xmasDays}</b><small>{appTheme() === 'christmas' ? (xmasDays === 1 ? 'sleep' : 'sleeps') : xmasDays === 1 ? 'day' : 'days'}</small></div>
           <div>
             <h2 style={{ fontSize: 20 }}>Christmas</h2>
-            <p>Dec 25 · everyone's Christmas wishes</p>
+            <p>Dec 25 · tap to pick gifts for everyone</p>
           </div>
-        </div>
+        </a>
 
         {bdays.length > 0 && (
           <div className="card">

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, Sheet } from '../components/ui';
+import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, Sheet, useConfirm } from '../components/ui';
 import { back, go } from '../lib';
 import { copySigninPass } from '../pass';
 
@@ -11,6 +11,8 @@ export function inviteUrl(code: string) {
 
 export function Family() {
   const { data, me, session, reload, toast, switchFamily, people } = useStore();
+  const [confirmEl, confirm] = useConfirm();
+  const [memberFor, setMemberFor] = useState<{ id: string; name: string } | null>(null);
   const [name, setName] = useState(me?.display_name ?? '');
   const [color, setColor] = useState(me?.color ?? '#FFC94A');
   const [birthday, setBirthday] = useState(me?.birthday ?? '');
@@ -47,14 +49,14 @@ export function Family() {
   }
 
   async function newLink() {
-    if (!window.confirm('Make a new invite link? The old one will stop working (people already in stay in).')) return;
+    if (!(await confirm({ title: 'Make a new invite link?', body: 'The old link stops working. People already in the family stay in.', yes: 'Make a new link' }))) return;
     const { error } = await supabase.rpc('rotate_invite', { p_family: data!.family.id });
     if (error) toast(error.message);
     else { await reload(); toast('New link ready'); }
   }
 
   async function removeMember(userId: string, who: string) {
-    if (!window.confirm(`Remove ${who} from ${data!.family.name}?`)) return;
+    if (!(await confirm({ title: `Remove ${who} from ${data!.family.name}?`, body: `${who} won't see the family's lists any more.`, yes: `Remove ${who}`, danger: true }))) return;
     const { error } = await supabase.from('family_members').delete().eq('family_id', data!.family.id).eq('user_id', userId);
     if (error) toast(error.message);
     else { await reload(); toast(`${who} removed`); }
@@ -122,10 +124,7 @@ export function Family() {
                 <Avatar name={nm} color={p?.color ?? '#EEE'} size={38} />
                 <div className="grow"><b>{nm}{m.user_id === uid ? ' (you)' : ''}</b>{m.role === 'admin' && <div className="hint" style={{ fontSize: 14 }}>Can invite people</div>}</div>
                 {isAdmin && m.user_id !== uid && (
-                  <>
-                    <button className="link-btn" onClick={() => setPinFor({ id: m.user_id, name: nm })}>Reset PIN</button>
-                    <button className="link-btn" style={{ color: '#B3261E' }} onClick={() => removeMember(m.user_id, nm)}>Remove</button>
-                  </>
+                  <button className="btn btn-small btn-white" onClick={() => setMemberFor({ id: m.user_id, name: nm })}>Manage</button>
                 )}
               </div>
             );
@@ -163,6 +162,15 @@ export function Family() {
       </main>
       <Nav active="" />
       {pinFor && <PinSheet who={pinFor} self={pinFor.id === uid} onClose={() => setPinFor(null)} />}
+      {memberFor && (
+        <Sheet onClose={() => setMemberFor(null)} label={memberFor.name}>
+          <h2>{memberFor.name}</h2>
+          <button className="btn btn-white btn-block" onClick={() => { setPinFor(memberFor); setMemberFor(null); }}>Set a new PIN for {memberFor.name}</button>
+          <p className="hint">Forgot their PIN? Set a new one and tell them.</p>
+          <button className="btn btn-danger btn-block" onClick={() => { const m = memberFor; setMemberFor(null); removeMember(m.id, m.name); }}>Remove from the family</button>
+        </Sheet>
+      )}
+      {confirmEl}
     </>
   );
 }

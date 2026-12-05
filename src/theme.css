@@ -82,7 +82,7 @@ body[data-theme="christmas"] .nav-tab.on { color: var(--pine); }
   background-size: 70px 70px, 54px 54px, 88px 88px, 62px 62px;
 }
 .hero-birthday .top-sub { color: #3A1712; font-weight: 800; }
-.bunting { display: block; width: calc(100% + 36px); height: 40px; margin: 0 -18px -6px; }
+.bunting { display: block; width: calc(100% + 36px); height: 40px; margin: 0 -18px 2px; }
 .party-row { display: flex; align-items: flex-end; gap: 4px; }
 .party-count { flex: 1; min-width: 0; background: var(--white); border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 4px 0 var(--night); align-self: center; }
 .party-count b { font-family: var(--head); font-weight: 700; font-size: 26px; line-height: 1.05; color: var(--grape); }
@@ -97,3 +97,14 @@ body[data-theme="christmas"] .nav-tab.on { color: var(--pine); }
 }
 .hero-anytime .top-sub { color: #E4DEFA; }
 body[data-theme="christmas"] .sheet-grip { background: var(--holly); }
+
+/* The sign-in / invite screen dresses up too: it's the first thing new family members see. */
+.welcome-xmas {
+  background-color: var(--night); padding-top: 0; overflow: hidden;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(255,255,255,.9) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 60%, rgba(255,255,255,.7) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 45% 85%, rgba(255,255,255,.8) 0 2.5px, transparent 3.5px);
+  background-size: 90px 90px, 70px 70px, 110px 110px;
+}
+.welcome-xmas .lights { width: calc(100% + 48px); margin: 0 -24px 4px; }

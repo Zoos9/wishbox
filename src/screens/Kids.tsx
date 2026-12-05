@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav } from '../components/ui';
+import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, useConfirm } from '../components/ui';
 import { back, go, possessive } from '../lib';
 
 export function AddKid() {
@@ -75,6 +75,7 @@ export function AddKid() {
 
 export function KidSettings({ kidId }: { kidId: string }) {
   const { data, session, reload, toast } = useStore();
+  const [confirmEl, confirm] = useConfirm();
   const kid = data?.kids.find((k) => k.id === kidId);
   const [name, setName] = useState(kid?.name ?? '');
   const [birthday, setBirthday] = useState(kid?.birthday ?? '');
@@ -162,12 +163,13 @@ export function KidSettings({ kidId }: { kidId: string }) {
 
         {iManage && (
           <button className="btn btn-danger btn-block" disabled={busy}
-            onClick={() => { if (window.confirm(`Delete ${possessive(kid.name)} profile and list? This can't be undone.`)) act(async () => { must(await supabase.from('kids').delete().eq('id', kidId)); go('family'); }, 'Deleted'); }}>
+            onClick={async () => { if (await confirm({ title: `Delete ${possessive(kid.name)} profile?`, body: `${possessive(kid.name)} list and wishes go too. This can't be undone.`, yes: 'Delete', danger: true })) act(async () => { must(await supabase.from('kids').delete().eq('id', kidId)); go('family'); }, 'Deleted'); }}>
             <Icon name="trash" /> Delete {possessive(kid.name)} profile
           </button>
         )}
       </main>
       <Nav active="" />
+      {confirmEl}
     </>
   );
 }

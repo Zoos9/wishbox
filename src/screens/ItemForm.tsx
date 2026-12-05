@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Boxy, Icon, Thumb } from '../components/ui';
+import { Boxy, Icon, Thumb, useConfirm } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { back, findUrl, go, queryParam, storeFromUrl, titleFromUrl } from '../lib';
 import type { Item, Occasion } from '../types';
@@ -24,6 +24,7 @@ function defaultOccasion(): Occasion {
 
 export function ItemForm({ editId }: { editId?: string }) {
   const { data, session, people, reload, toast } = useStore();
+  const [confirmEl, confirm] = useConfirm();
   const uid = session!.user.id;
   const editing: Item | undefined = editId ? data?.items.find((i) => i.id === editId) : undefined;
   const kidParam = queryParam('kid');
@@ -163,7 +164,7 @@ export function ItemForm({ editId }: { editId?: string }) {
 
   async function remove() {
     if (!editing) return;
-    if (!window.confirm('Remove this wish from the list?')) return;
+    if (!(await confirm({ title: 'Take this wish off your list?', body: "If someone already got it, they'll know it's no longer wanted. You won't see who.", yes: 'Remove it', danger: true }))) return;
     setBusy(true);
     try {
       must(await supabase.from('items').update({ deleted_at: new Date().toISOString() }).eq('id', editing.id));
@@ -315,6 +316,7 @@ export function ItemForm({ editId }: { editId?: string }) {
           </button>
         )}
       </form>
+      {confirmEl}
     </main>
   );
 }

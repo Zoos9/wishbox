@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { go } from '../lib';
 import { initial } from '../lib';
@@ -282,12 +283,13 @@ export function Spinner() {
 }
 
 export const SWATCHES = ['#FFC94A', '#FFB3A8', '#D5F5EA', '#EDE8FF', '#FFF1C9', '#BDE3FF', '#FFD6EC', '#E3F5B8'];
+const SWATCH_NAMES = ['Sunny yellow', 'Peach', 'Mint', 'Lavender', 'Cream', 'Sky blue', 'Pink', 'Lime'];
 
 export function ColorPick({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
     <div className="swatches" role="radiogroup" aria-label="Colour">
       {SWATCHES.map((c) => (
-        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={'Colour ' + (SWATCHES.indexOf(c) + 1)}
+        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={SWATCH_NAMES[SWATCHES.indexOf(c)]}
           className={'swatch' + (value === c ? ' on' : '')} style={{ background: c }} onClick={() => onChange(c)} />
       ))}
     </div>
@@ -332,4 +334,26 @@ export function BirthdayPicker({ value, onChange, withYear = false, disabled }: 
       )}
     </div>
   );
+}
+
+// ---------- friendly "are you sure?" sheet (instead of the browser's grey box) ----------
+
+interface ConfirmAsk { title: string; body?: string; yes: string; no?: string; danger?: boolean }
+
+/** const [confirmEl, confirm] = useConfirm(); if (await confirm({...})) … ; render {confirmEl}. */
+export function useConfirm(): [ReactNode, (ask: ConfirmAsk) => Promise<boolean>] {
+  const [ask, setAsk] = useState<(ConfirmAsk & { done: (ok: boolean) => void }) | null>(null);
+  const confirm = useCallback((a: ConfirmAsk) => new Promise<boolean>((resolve) => {
+    setAsk({ ...a, done: (ok) => { setAsk(null); resolve(ok); } });
+  }), []);
+  const el = ask ? (
+    <Sheet onClose={() => ask.done(false)} label={ask.title}>
+      <div className="center"><Boxy size={84} mood={ask.danger ? 'shy' : 'wow'} /></div>
+      <h2 className="center" style={{ fontSize: 22 }}>{ask.title}</h2>
+      {ask.body && <p className="hint center">{ask.body}</p>}
+      <button className={'btn btn-block ' + (ask.danger ? 'btn-danger' : 'btn-primary')} onClick={() => ask.done(true)}>{ask.yes}</button>
+      <button className="btn btn-white btn-block" onClick={() => ask.done(false)}>{ask.no ?? 'Never mind'}</button>
+    </Sheet>
+  ) : null;
+  return [el, confirm];
 }
