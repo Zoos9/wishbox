@@ -178,7 +178,7 @@ export function ItemForm({ editId }: { editId?: string }) {
             {looking ? <Boxy size={56} mood="peek" bounce /> : <Thumb src={image} tint={tintFor(url || 'x')} size={64} />}
             <div className="grow">
               <b>{looking ? 'Boxy is looking at the page…' : found === 'yes' ? 'Found it!' : 'Got the link'}</b>
-              <p className="hint">{looking ? 'One sec.' : found === 'yes' ? 'Check the details and tap anything to fix it.' : "That store didn't share its details, so fill in the name and price."}</p>
+              <p className="hint">{looking ? 'One sec.' : found === 'yes' ? 'Check the details, especially the price if it is on sale, and tap anything to fix it.' : "That store didn't share its details, so fill in the name and price."}</p>
             </div>
             {image && !looking && (
               <button type="button" className="icon-btn" aria-label="Remove photo" onClick={() => setImage(null)}><Icon name="close" /></button>

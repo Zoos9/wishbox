@@ -81,6 +81,23 @@ function fromJsonLd(html: string): { title?: string; image?: string; price?: num
   return out;
 }
 
+// Amazon: the price you'd actually pay (deal price), not the struck-out list price.
+function amazonPrice(html: string): number | undefined {
+  const patterns = [
+    /(?:priceToPay|apex-pricetopay-value|apexPriceToPay)[\s\S]{0,800}?class=["']a-offscreen["'][^>]*>\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)/i,
+    /id=["']corePriceDisplay_desktop_feature_div["'][\s\S]{0,1500}?class=["']a-offscreen["'][^>]*>\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)/i,
+    /id=["']corePrice_feature_div["'][\s\S]{0,1500}?class=["']a-offscreen["'][^>]*>\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)/i,
+    /"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/,
+    /id=["'](?:priceblock_dealprice|priceblock_ourprice|priceblock_saleprice)["'][^>]*>\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)/i,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(html);
+    const n = toPrice(m?.[1]);
+    if (n != null) return n;
+  }
+  return undefined;
+}
+
 function storeName(host: string, siteName?: string): string {
   if (siteName && siteName.length <= 40) return siteName;
   const base = host.replace(/^www\.|^m\./, '').split('.').slice(-2, -1)[0] ?? host;
@@ -141,13 +158,17 @@ Deno.serve(async (req) => {
     const html = new TextDecoder().decode(chunks.length === 1 ? chunks[0] : new Uint8Array(await new Blob(chunks).arrayBuffer()));
 
     const ld = fromJsonLd(html);
+    const amazon = /amazon\./i.test(current.hostname);
     let title = ld.title ?? meta(html, ['og:title', 'twitter:title']) ?? (/<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1] ? decode(/<title[^>]*>([^<]*)<\/title>/i.exec(html)![1]) : undefined);
     let image = ld.image ?? meta(html, ['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src']);
-    let price = ld.price ?? toPrice(meta(html, ['product:price:amount', 'og:price:amount', 'price', 'twitter:data1']));
+    // On Amazon the standard tags often hold the list price, not the sale
+    // price, so read the "price to pay" box first.
+    let price = (amazon ? amazonPrice(html) : undefined)
+      ?? ld.price ?? toPrice(meta(html, ['product:price:amount', 'og:price:amount', 'price', 'twitter:data1']));
     const siteName = meta(html, ['og:site_name', 'application-name']);
 
     // Amazon pages often skip the standard tags.
-    if (/amazon\./i.test(current.hostname)) {
+    if (amazon) {
       title ??= /id=["']productTitle["'][^>]*>([^<]+)</i.exec(html)?.[1];
       image ??= /data-old-hires=["']([^"']+)["']/i.exec(html)?.[1] ?? /"hiRes":"([^"]+)"/.exec(html)?.[1];
       price ??= toPrice(/class=["']a-offscreen["'][^>]*>\$?([0-9,.]+)</i.exec(html)?.[1]);
