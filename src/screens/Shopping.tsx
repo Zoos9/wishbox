@@ -112,7 +112,7 @@ export function Shopping() {
                             : <Chip tone="bought">Bought{c.wrapped ? ' · wrapped' : ''}</Chip>}
                         {c.status === 'planned'
                           ? <button className="btn btn-small btn-primary" onClick={() => update(c, { status: 'bought' }, 'Bought! Nice.')}>Mark bought</button>
-                          : !c.wrapped && <button className="btn btn-small btn-white" onClick={() => update(c, { wrapped: true }, 'Wrapped!')}><Icon name="ribbon" size={16} /> Wrapped</button>}
+                          : !c.wrapped && <button className="btn btn-small btn-white" onClick={() => update(c, { wrapped: true }, 'Wrapped!')}><Icon name="gift" size={16} /> Wrapped</button>}
                       </div>
                     </div>
                   </div>

@@ -43,7 +43,7 @@ img { display: block; }
 .top-sub { font-size: 14px; font-weight: 700; color: var(--muted); }
 .hero { margin: calc(-18px - var(--safe-t)) -18px 0; padding: calc(20px + var(--safe-t)) 18px 20px; border-radius: 0 0 30px 30px; display: flex; flex-direction: column; gap: 14px; }
 .hero .top-sub { color: #4A2A24; }
-.icon-btn { width: 44px; height: 44px; border-radius: 14px; border: 0; background: var(--white); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.icon-btn { width: 44px; height: 44px; border-radius: 14px; border: 0; background: var(--white); color: var(--night); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* ---------- buttons ---------- */
 .btn { border: 0; border-radius: 16px; padding: 14px 18px; font-weight: 800; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; min-height: 48px; }

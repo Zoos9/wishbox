@@ -143,7 +143,7 @@ export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: ()
             <div className="row">
               <button className="btn btn-white grow" disabled={busy}
                 onClick={() => run(async () => { must(await supabase.from('claims').update({ wrapped: !st.mine!.wrapped }).eq('id', st.mine!.id)); }, st.mine!.wrapped ? 'Marked not wrapped' : 'Wrapped!')}>
-                <Icon name="ribbon" /> {st.mine.wrapped ? 'Unwrap' : 'Mark wrapped'}
+                <Icon name="gift" /> {st.mine.wrapped ? 'Unwrap' : 'Mark wrapped'}
               </button>
               <button className="btn btn-danger grow" disabled={busy} onClick={unclaim}>Unclaim</button>
             </div>
