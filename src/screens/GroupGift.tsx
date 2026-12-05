@@ -75,7 +75,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
               <span className="label" style={{ color: '#D9D3F2' }}>Group gift for {person.name}</span>
               <h1 style={{ fontSize: 24, color: 'var(--white)' }}>{item.title}</h1>
             </div>
-            <Thumb src={item.image_url} tint={tintFor(item.id)} size={56} />
+            <Thumb src={item.image_url} tint={tintFor(item.id)} size={56} title={item.title} />
           </div>
           {goal != null ? (
             <div className="list" style={{ gap: 8 }}>

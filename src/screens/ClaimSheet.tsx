@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Boxy, Chip, Icon, Sheet, TopWish } from '../components/ui';
+import { Boxy, Chip, Icon, Sheet } from '../components/ui';
 import { ClaimStatus, tintFor } from '../components/ItemCard';
 import { go, itemState, money } from '../lib';
 import type { Item } from '../types';
@@ -81,7 +81,6 @@ export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: ()
         {item.image_url ? <img src={item.image_url} alt="" referrerPolicy="no-referrer" /> : <Boxy size={110} mood="wow" />}
       </div>
       <div className="list" style={{ gap: 6 }}>
-        {item.hearts === 3 && !shielded && <TopWish />}
         <h2 style={{ fontSize: 24 }}>{item.title}</h2>
         <span className="sheet-meta">
           {meta}

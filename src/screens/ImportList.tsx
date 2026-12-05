@@ -223,7 +223,6 @@ export function ImportList() {
         price: r.price,
         quantity: Math.min(99, Math.max(1, r.quantity || 1)),
         note: r.note ? r.note.slice(0, 500) : null,
-        hearts: 2,
         occasion,
         // Keep the list's order: first item ends up on top.
         sort_order: now - i * 0.001,

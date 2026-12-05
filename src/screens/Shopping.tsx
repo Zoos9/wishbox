@@ -102,7 +102,7 @@ export function Shopping() {
                 return (
                   <div key={c.id} className="row" style={{ alignItems: 'flex-start' }}>
                     <button type="button" style={{ border: 0, background: 'none', padding: 0 }} onClick={() => setOpen(it)} aria-label={'Open ' + it.title}>
-                      <Thumb src={it.image_url} tint={tintFor(it.id)} size={56} />
+                      <Thumb src={it.image_url} tint={tintFor(it.id)} size={56} title={it.title} />
                     </button>
                     <div className="item-body">
                       <span className="item-title">{it.title}{c.quantity > 1 ? ` ×${c.quantity}` : ''}</span>
@@ -138,7 +138,7 @@ export function Shopping() {
                 const people = data.groupMembers.filter((m) => m.group_id === gg.id && m.status === 'in').length;
                 return (
                   <a key={gg.id} className="row" href={'#/group/' + it.id} style={{ textDecoration: 'none', color: 'inherit', alignItems: 'flex-start' }}>
-                    <Thumb src={it.image_url} tint={tintFor(it.id)} size={56} />
+                    <Thumb src={it.image_url} tint={tintFor(it.id)} size={56} title={it.title} />
                     <div className="item-body">
                       <span className="item-title">{it.title}</span>
                       <span className="item-meta">{me?.amount != null ? `Your share ${money(me.amount)}` : 'Group gift'} · {people} {people === 1 ? 'person' : 'people'}</span>

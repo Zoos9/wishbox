@@ -93,9 +93,6 @@ textarea.input { resize: vertical; min-height: 72px; font-weight: 600; }
 .thumb { border-radius: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--night); }
 .thumb img { width: 100%; height: 100%; object-fit: contain; background: var(--white); }
 .list { display: flex; flex-direction: column; gap: 10px; }
-.hearts { display: inline-flex; gap: 1px; color: #E0483A; }
-.hearts-edit { display: inline-flex; gap: 4px; color: var(--ribbon); }
-.hearts-edit button { border: 0; background: none; padding: 4px; min-width: 44px; min-height: 44px; }
 .chip { align-self: flex-start; padding: 5px 11px; border-radius: 999px; font-weight: 800; font-size: 14px; }
 .chip-open { background: var(--white); box-shadow: inset 0 0 0 2px var(--line); }
 .chip-planned { background: var(--bow-soft); color: var(--bow-ink); }
@@ -209,11 +206,11 @@ details.card summary { cursor: pointer; list-style-position: inside; }
 /* ---------- home ---------- */
 .me-btn { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; font-weight: 800; font-size: 14px; color: inherit; flex-shrink: 0; min-width: 64px; }
 .me-btn .avatar { box-shadow: 0 0 0 3px var(--white); }
-.occasions { display: flex; gap: 10px; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
+.occasions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(165px, 1fr); gap: 10px; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
 .occasions::-webkit-scrollbar { display: none; }
-.occasion { flex: 1 0 200px; display: flex; gap: 12px; align-items: center; border-radius: 22px; padding: 12px 14px; text-decoration: none; color: var(--white); background: var(--night); }
+.occasion { display: flex; gap: 10px; align-items: center; border-radius: 22px; padding: 12px 14px; text-decoration: none; color: var(--white); background: var(--night); }
 .occasion-bday { background: var(--ribbon-soft); color: var(--night); }
-.occasion-num { width: 58px; height: 58px; border-radius: 16px; background: var(--ribbon); color: var(--night); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
+.occasion-num { width: 54px; height: 54px; border-radius: 16px; background: var(--ribbon); color: var(--night); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
 .occasion-bday .occasion-num { background: var(--white); }
 .occasion-num b { font-family: var(--head); font-size: 24px; line-height: 1; }
 .occasion-num small { font-size: 13px; font-weight: 800; }
@@ -241,7 +238,6 @@ details.card summary { cursor: pointer; list-style-position: inside; }
 .nav-add-gap { width: 58px; margin: 0 6px; flex-shrink: 0; }
 
 /* ---------- lists ---------- */
-.top-wish { display: inline-flex; align-items: center; gap: 4px; background: var(--ribbon-soft); color: #A8261A; border-radius: 999px; padding: 3px 10px; font-size: 14px; font-weight: 800; align-self: flex-start; letter-spacing: .2px; }
 .claim-pill { align-self: flex-start; margin-top: 4px; background: var(--grape); color: var(--white); border-radius: 12px; padding: 8px 18px; font-weight: 800; font-size: 15px; }
 .taken { background: rgba(255,255,255,.6); border-radius: 20px; padding: 4px 12px 12px; }
 .taken summary { font-weight: 800; font-size: 16px; padding: 10px 2px; cursor: pointer; min-height: 44px; }
@@ -251,10 +247,6 @@ details.card summary { cursor: pointer; list-style-position: inside; }
 .option-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--grape-soft); color: var(--grape-dark); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* ---------- add form ---------- */
-.want { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.want button { border: 0; border-radius: 16px; background: var(--white); box-shadow: inset 0 0 0 2px var(--line); padding: 10px 6px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 800; font-size: 15px; }
-.want-hearts { color: #E0483A; display: inline-flex; gap: 1px; }
-.want button[aria-checked="true"] { box-shadow: inset 0 0 0 3px var(--grape); background: #FBFAFF; }
 .more { background: var(--white); border-radius: 18px; padding: 4px 14px 14px; }
 .more summary { font-weight: 800; font-size: 15px; color: var(--grape-dark); padding: 10px 0 0; min-height: 44px; cursor: pointer; }
 
@@ -266,3 +258,13 @@ details.card summary { cursor: pointer; list-style-position: inside; }
 .tracker button.done { background: var(--mint-soft); color: var(--mint); }
 .tracker button[aria-checked="true"] { background: var(--mint); color: var(--white); }
 .store-link { font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+
+/* Gift finder */
+.finder-person { background: var(--white); border-radius: 22px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.finder-head { display: flex; align-items: center; gap: 12px; }
+.finder-head .grow { display: flex; flex-direction: column; min-width: 0; }
+.finder-head b { font-size: 18px; }
+.finder-head small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.finder-wish { background: var(--ground); border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.finder-wish-main { display: flex; gap: 12px; align-items: center; border: 0; background: none; padding: 0; text-align: left; color: inherit; width: 100%; }
+.finder-actions { display: flex; gap: 8px; }

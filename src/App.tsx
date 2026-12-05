@@ -6,6 +6,7 @@ import { Boxy, Spinner } from './components/ui';
 import { SignIn, pendingInvite, setPendingInvite } from './screens/SignIn';
 import { FamilyStep, NameStep } from './screens/Onboarding';
 import { Home } from './screens/Home';
+import { Finder } from './screens/Finder';
 import { ListScreen } from './screens/ListScreen';
 import { ItemForm } from './screens/ItemForm';
 import { ImportList } from './screens/ImportList';
@@ -124,6 +125,8 @@ export function App() {
       screen = <Family />; break;
     case 'group':
       screen = <GroupGift key={route[1]} itemId={route[1]} />; break;
+    case 'finder':
+      screen = <Finder />; break;
     case 'install':
       screen = <Install />; break;
     default:

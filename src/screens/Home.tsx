@@ -3,19 +3,14 @@ import { useStore } from '../store';
 import { Avatar, Boxy, Icon, Nav, Thumb } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { StringLights, ThemeBadge } from '../components/Festive';
-import { appTheme, daysToBirthday, listTheme } from '../theme';
-import { ageOn, daysUntilChristmas, itemState, nextBirthday, shortDate, daysBetween, go, possessive } from '../lib';
+import { appTheme, listTheme } from '../theme';
+import { BDAY_WINDOW, giftPlan } from '../needs';
+import { ageOn, itemState, nextBirthday, shortDate, daysBetween, go, possessive } from '../lib';
 import { copySigninPass, isMobile, isStandalone } from '../pass';
 import { inviteUrl } from './Family';
-import type { Item, Occasion, Person } from '../types';
+import type { Person } from '../types';
 
 const INSTALL_SEEN = 'wishbox-install-seen';
-/** Show Christmas as "coming up" from late October. */
-const XMAS_WINDOW = 60;
-/** Show a birthday as "coming up" this many days ahead. */
-const BDAY_WINDOW = 45;
-
-interface Need { person: Person; occasion: Exclude<Occasion, 'anytime'>; days: number; open: Item[] }
 
 export function Home() {
   const { data, me, people, session, toast } = useStore();
@@ -25,40 +20,7 @@ export function Home() {
   const live = data.items.filter((i) => !i.deleted_at);
   const itemsOf = (p: Person) => live.filter((i) => (p.kind === 'u' ? i.owner_id === p.id : i.kid_id === p.id));
 
-  const others = people.filter((p) => !p.isMe);
-  // Wishes I've claimed or am in a group gift for.
-  const myIds = new Set(data.claims.filter((c) => c.user_id === uid).map((c) => c.item_id));
-  for (const g of data.groups) {
-    if (g.organizer_id === uid || data.groupMembers.some((m) => m.group_id === g.id && m.user_id === uid && m.status === 'in')) myIds.add(g.item_id);
-  }
-
-  const xDays = daysUntilChristmas();
-  const xmasSoon = xDays <= XMAS_WINDOW;
-  // A gift counts for an occasion if the wish was for that occasion, or "anytime".
-  const coveredFor = (p: Person, occ: Occasion) =>
-    itemsOf(p).some((i) => myIds.has(i.id) && (i.occasion === occ || i.occasion === 'anytime'));
-  const openFor = (p: Person, occ: Occasion) => itemsOf(p)
-    .filter((i) => !itemState(data, i, uid).full && (i.occasion === occ || i.occasion === 'anytime'))
-    .sort((a, b) => b.hearts - a.hearts);
-
-  // What's coming up for each person, and whether I've got it covered.
-  const needs: Need[] = [];
-  const covered: Person[] = [];
-  const bdayCards: { person: Person; days: number; done: boolean }[] = [];
-  for (const p of others) {
-    const upcoming: { occasion: Need['occasion']; days: number }[] = [];
-    const b = daysToBirthday(p);
-    if (b != null && b <= BDAY_WINDOW) upcoming.push({ occasion: 'birthday', days: b });
-    if (xmasSoon) upcoming.push({ occasion: 'christmas', days: xDays });
-    upcoming.sort((a, z) => a.days - z.days);
-    if (b != null && b <= BDAY_WINDOW) bdayCards.push({ person: p, days: b, done: coveredFor(p, 'birthday') });
-    const missing = upcoming.find((u) => !coveredFor(p, u.occasion));
-    if (missing) needs.push({ person: p, ...missing, open: openFor(p, missing.occasion) });
-    else if (upcoming.length) covered.push(p);
-  }
-  needs.sort((a, z) => a.days - z.days);
-  bdayCards.sort((a, z) => a.days - z.days);
-  const xCovered = others.filter((p) => coveredFor(p, 'christmas')).length;
+  const { others, needs, covered, bdayCards, xDays, xmasSoon, xCovered } = giftPlan(data, people, uid);
 
   const xmas = appTheme() === 'christmas';
   const myCount = live.filter((i) => i.owner_id === uid).length;
@@ -122,7 +84,7 @@ export function Home() {
           <div className="occasions" aria-label="Coming up">
             {[
               ...bdayCards.map((b) => ({ key: b.person.key, days: b.days, unit: b.days === 1 ? 'day' : 'days', title: possessive(b.person.name) + ' birthday', sub: b.days === 0 ? 'Today!' : b.done ? "You're covered" : "You haven't picked yet", href: `#/${b.person.kind === 'u' ? 'p' : 'k'}/${b.person.id}?for=birthday`, tone: 'bday' })),
-              ...(xmasSoon ? [{ key: 'xmas', days: xDays, unit: xmas ? (xDays === 1 ? 'sleep' : 'sleeps') : xDays === 1 ? 'day' : 'days', title: 'Christmas', sub: `${xCovered} of ${others.length} covered`, href: '', tone: 'xmas' }] : []),
+              ...(xmasSoon ? [{ key: 'xmas', days: xDays, unit: xmas ? (xDays === 1 ? 'sleep' : 'sleeps') : xDays === 1 ? 'day' : 'days', title: 'Christmas', sub: `${xCovered} of ${others.length} covered`, href: '#/finder', tone: 'xmas' }] : []),
             ].sort((a, z) => a.days - z.days).map((o) => (
               <a key={o.key} className={'occasion occasion-' + o.tone} href={o.href ? o.href : undefined}>
                 <span className="occasion-num"><b>{o.days}</b><small>{o.unit}</small></span>
@@ -165,12 +127,17 @@ export function Home() {
                   <Avatar name={p.name} color={p.color} size={44} />
                   <span className="need-text"><b>{p.name}</b><small>{when} · {extra}</small></span>
                   <span className="need-thumbs" aria-hidden="true">
-                    {n.open.slice(0, 3).map((i) => <Thumb key={i.id} src={i.image_url} tint={tintFor(i.id)} size={36} />)}
+                    {n.open.slice(0, 3).map((i) => <Thumb key={i.id} src={i.image_url} tint={tintFor(i.id)} size={36} title={i.title} />)}
                   </span>
                   <Icon name="back" size={20} style={{ transform: 'rotate(180deg)', flexShrink: 0, color: 'var(--muted)' }} />
                 </a>
               );
             })}
+            {needs.some((n) => n.open.length > 0) && (
+              <a className="btn btn-primary btn-block" href="#/finder">
+                <Icon name="gift" /> Pick gifts for {needs.length === 1 ? needs[0].person.name : 'everyone'} in one place
+              </a>
+            )}
           </section>
         )}
 

@@ -172,58 +172,40 @@ export function Avatar({ name, color, size = 42 }: { name: string; color: string
   );
 }
 
-export const HEART_WORDS = ['Nice to have', 'Really want', 'Top wish!'];
-
-/** "How much do you want it?" as three word buttons. */
-export function WantPicker({ n, onChange }: { n: number; onChange: (n: number) => void }) {
-  return (
-    <div className="want" role="radiogroup" aria-label="How much do you want it?">
-      {[1, 2, 3].map((i) => (
-        <button key={i} type="button" role="radio" aria-checked={n === i} onClick={() => onChange(i)}>
-          <span className="want-hearts" aria-hidden="true">
-            {Array.from({ length: i }, (_, k) => <Icon key={k} name="heart" size={14} stroke={2.4} fill="currentColor" />)}
-          </span>
-          {HEART_WORDS[i - 1]}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function TopWish() {
-  return <span className="top-wish"><Icon name="heart" size={13} stroke={2.6} fill="currentColor" /> Top wish</span>;
-}
-
-export function Hearts({ n, onChange, size = 14 }: { n: number; onChange?: (n: number) => void; size?: number }) {
-  if (onChange) {
-    return (
-      <span className="hearts-edit" role="radiogroup" aria-label="How much you want it">
-        {[1, 2, 3].map((i) => (
-          <button key={i} type="button" role="radio" aria-checked={n === i}
-            aria-label={['A little', 'A lot', 'More than anything'][i - 1]} onClick={() => onChange(i)}>
-            <Icon name="heart" size={30} stroke={2.2} fill={i <= n ? 'currentColor' : 'none'} />
-          </button>
-        ))}
-      </span>
-    );
-  }
-  return (
-    <span className="hearts" aria-label={`${n} of 3 hearts`}>
-      {[1, 2, 3].map((i) => <Icon key={i} name="heart" size={size} stroke={2.4} fill={i <= n ? 'currentColor' : 'none'} />)}
-    </span>
-  );
-}
-
 export function Chip({ tone, children }: { tone: 'open' | 'planned' | 'bought' | 'partial' | 'gone'; children: ReactNode }) {
   return <span className={'chip chip-' + tone}>{children}</span>;
 }
 
-export function Thumb({ src, tint, size = 72 }: { src: string | null; tint: string; size?: number }) {
+// Wishes without a photo get a little picture guessed from their name.
+const PICTURES: [RegExp, string][] = [
+  [/\bsocks?\b/, '🧦'], [/\b(book|novel|kindle|crossword|puzzle book)s?\b/, '📚'], [/\b(mug|cup|tumbler|coffee|tea)s?\b/, '☕'],
+  [/\b(game|switch|xbox|playstation|ps5|nintendo|controller)s?\b/, '🎮'], [/\b(lego|blocks?|bricks?)\b/, '🧱'],
+  [/\b(headphones?|earbuds?|airpods|speaker)s?\b/, '🎧'], [/\b(plush|teddy|stuffed|unicorn|doll)s?\b/, '🧸'],
+  [/\b(camera|polaroid)s?\b/, '📷'], [/\b(watch|clock)(es)?\b/, '⌚'], [/\b(shoes?|sneakers?|boots?|slippers?)\b/, '👟'],
+  [/\b(shirt|sweater|hoodie|jacket|coat|pajamas?|scarf|hat|gloves?|dress)s?\b/, '🧥'], [/\b(bike|bicycle|scooter)s?\b/, '🚲'],
+  [/\b(ball|football|soccer|basketball)s?\b/, '⚽'], [/\b(art|paint|crayons?|markers?|pencils?|sketch)\b/, '🎨'],
+  [/\b(kitchen|pan|pot|oven|knife|cook|baking)s?\b/, '🍳'], [/\b(plant|garden|flowers?|seeds?)s?\b/, '🪴'],
+  [/\b(candle|perfume|lotion|spa|bath)s?\b/, '🕯️'], [/\b(jewel|necklace|ring|bracelet|earrings?)\w*\b/, '💍'],
+  [/\b(phone|tablet|ipad|laptop|computer)s?\b/, '📱'], [/\b(music|guitar|piano|ukulele|drum)s?\b/, '🎸'],
+  [/\b(class|lesson|tickets?|concert|trip|experience|day off|massage)s?\b/, '🎟️'], [/\b(chocolate|candy|sweets|snacks?|cookies?)\b/, '🍫'],
+  [/\b(dog|cat|pet)s?\b/, '🐾'], [/\b(blanket|pillow|pillowcase|sheets?|bed)s?\b/, '🛏️'], [/\b(truck|car|train)s?\b/, '🚚'],
+  [/\b(frame|photo|picture)s?\b/, '🖼️'], [/\b(gift card|money|cash)\b/, '💳'],
+];
+export function pictureFor(title: string | undefined): string | null {
+  if (!title) return null;
+  const t = title.toLowerCase();
+  for (const [re, pic] of PICTURES) if (re.test(t)) return pic;
+  return null;
+}
+
+export function Thumb({ src, tint, size = 72, title }: { src: string | null; tint: string; size?: number; title?: string }) {
+  const pic = pictureFor(title);
   return (
     <div className="thumb" style={{ width: size, height: size, background: tint }}>
       {src
         ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-        : <Icon name="gift" size={size * 0.42} stroke={1.8} />}
+        : pic ? <span aria-hidden="true" style={{ fontSize: size * 0.5, lineHeight: 1 }}>{pic}</span>
+          : <Icon name="gift" size={size * 0.42} stroke={1.8} />}
     </div>
   );
 }

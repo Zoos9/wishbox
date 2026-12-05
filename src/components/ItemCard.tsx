@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Item } from '../types';
 import { useStore } from '../store';
 import { itemState, money } from '../lib';
-import { Chip, Hearts, Thumb, TopWish } from './ui';
+import { Chip, Thumb } from './ui';
 
 const TINTS = ['#FFE3DE', '#D5F5EA', '#EDE8FF', '#FFF1C9', '#E0F0FF'];
 export function tintFor(id: string) {
@@ -38,13 +38,11 @@ export function ItemCard({ item, onClick, footer, showStatus, highlight }: {
   const meta = [item.store, item.price != null ? money(item.price) + (item.quantity > 1 ? ' each' : '') : null].filter(Boolean).join(' · ');
   const body = (
     <>
-      <Thumb src={item.image_url} tint={tintFor(item.id)} />
+      <Thumb src={item.image_url} tint={tintFor(item.id)} title={item.title} />
       <div className="item-body">
         <span className="item-title">{item.title}</span>
         <span className="item-meta">
           {meta && <span>{meta}</span>}
-          {/* Givers just see a "Top wish" tag; hearts are for the list owner. */}
-          {showStatus ? (item.hearts === 3 && <TopWish />) : <Hearts n={item.hearts} />}
           {item.quantity > 1 && <span className="pill-count">×{item.quantity}</span>}
         </span>
         {item.note && <span className="item-note">"{item.note}"</span>}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Boxy, Icon, Thumb, WantPicker } from '../components/ui';
+import { Boxy, Icon, Thumb } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { back, findUrl, go, queryParam, storeFromUrl, titleFromUrl } from '../lib';
 import type { Item, Occasion } from '../types';
@@ -38,7 +38,6 @@ export function ItemForm({ editId }: { editId?: string }) {
   const [price, setPrice] = useState(editing?.price != null ? String(editing.price) : '');
   const [image, setImage] = useState<string | null>(editing?.image_url ?? null);
   const [store, setStore] = useState(editing?.store ?? '');
-  const [hearts, setHearts] = useState(editing?.hearts ?? 2);
   const [qty, setQty] = useState(editing?.quantity ?? 1);
   const [note, setNote] = useState(editing?.note ?? '');
   const [occasion, setOccasion] = useState<Occasion>(editing?.occasion ?? defaultOccasion());
@@ -70,7 +69,7 @@ export function ItemForm({ editId }: { editId?: string }) {
       if (info.image) setImage((i) => i || info.image!);
       if (info.price != null) setPrice((p) => p || String(info.price));
       if (info.store) setStore((s) => s || info.store!);
-      setFound(info.title && info.image ? 'yes' : 'partial');
+      setFound(info.title ? 'yes' : 'partial');
     } catch {
       if (guessTitle) setTitle((t) => t || guessTitle);
       setFound('partial');
@@ -106,7 +105,7 @@ export function ItemForm({ editId }: { editId?: string }) {
 
   function reset() {
     setEntry(''); setUrl(''); setTitle(''); setPrice(''); setImage(null); setStore('');
-    setHearts(2); setQty(1); setNote(''); setFound(null); lastLooked.current = '';
+    setQty(1); setNote(''); setFound(null); lastLooked.current = '';
   }
 
   async function save(e: React.FormEvent, again = false) {
@@ -121,7 +120,6 @@ export function ItemForm({ editId }: { editId?: string }) {
       image_url: image,
       store: store.trim() || (url ? storeFromUrl(url) : null) || null,
       price: priceNum != null && !Number.isNaN(priceNum) ? priceNum : null,
-      hearts,
       quantity: qty,
       note: note.trim() || null,
       occasion,
@@ -242,7 +240,7 @@ export function ItemForm({ editId }: { editId?: string }) {
         {!editing && url && (
           <div className="card list" style={{ gap: 10 }}>
             <div className="row" style={{ alignItems: 'center' }}>
-              {looking ? <Boxy size={56} mood="peek" bounce /> : <Thumb src={image} tint={tintFor(url || 'x')} size={64} />}
+              {looking ? <Boxy size={56} mood="peek" bounce /> : <Thumb src={image} tint={tintFor(url || 'x')} size={64} title={title} />}
               <div className="grow">
                 <b>{looking ? 'Boxy is looking at the page…' : found === 'yes' ? 'Found it!' : 'Got the link'}</b>
                 <p className="hint">{looking ? 'One sec.' : found === 'yes' ? 'Check the name and price (sale prices change).' : "That store didn't share its details, so add the name and price."}</p>
@@ -261,11 +259,6 @@ export function ItemForm({ editId }: { editId?: string }) {
             </label>
           </div>
         )}
-
-        <div className="field">
-          <span className="label">How much do you want it?</span>
-          <WantPicker n={hearts} onChange={setHearts} />
-        </div>
 
         <details className="more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
           <summary>More details: {[!url && 'price', 'store', 'how many', 'note', 'occasion'].filter(Boolean).join(', ')}</summary>

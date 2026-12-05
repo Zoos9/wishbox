@@ -46,7 +46,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const all = data.items
     .filter((i) => (kind === 'u' ? i.owner_id === id : i.kid_id === id))
     .filter((i) => !i.deleted_at)
-    .sort((a, b) => b.hearts - a.hearts || b.sort_order - a.sort_order);
+    .sort((a, b) => b.sort_order - a.sort_order);
 
   const shown = all.filter((i) => {
     switch (filter) {
@@ -198,7 +198,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
             )}
           </>
         )}
-        {mine && all.length > 0 && <p className="hint center">Tap a wish to edit it · hearts = how much you want it</p>}
+        {mine && all.length > 0 && <p className="hint center">Tap a wish to edit it</p>}
         {kind === 'k' && person.managed && (
           <a className="note-card" href={`#/kid/${id}/settings`}>
             <Icon name="phone" size={24} />
