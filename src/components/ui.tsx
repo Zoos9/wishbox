@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { go } from '../lib';
-import { initial } from '../lib';
+import { go, initial } from '../lib';
+import { useStore } from '../store';
 
 // ---------- Boxy, the mascot ----------
 
@@ -76,7 +76,7 @@ export function Boxy({ size = 120, mood = 'happy', bounce = false, label, outfit
       {eyes}
       {mouth}
       {mood !== 'shy' && <><circle cx="32" cy="84" r="4" fill="#FFB3A8" /><circle cx="88" cy="84" r="4" fill="#FFB3A8" /></>}
-      {outfit === 'santa' && <><SantaHat /><Holly /></>}
+      {outfit === 'santa' && <><SantaHat />{size >= 90 && <Holly />}</>}
       {outfit === 'party' && <PartyHat />}
     </svg>
   );
@@ -150,6 +150,8 @@ const paths: Record<string, ReactNode> = {
   sparkle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />,
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
+  import: <><path d="M12 3v11M8 10l4 4 4-4" /><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" /></>,
+  text: <><path d="M5 7V5h14v2M12 5v14M9 19h6" /></>,
 };
 
 export function Icon({ name, size = 22, stroke = 2, fill, style }: {
@@ -215,7 +217,7 @@ export function Header({ title, sub, onBack, right, bg }: {
   title: ReactNode; sub?: ReactNode; onBack?: () => void; right?: ReactNode; bg?: string;
 }) {
   return (
-    <header className="top" style={bg ? { background: bg } : undefined}>
+    <header className="top top-festive" style={bg ? { background: bg } : undefined}>
       {onBack && (
         <button type="button" className="icon-btn" aria-label="Back" onClick={onBack}>
           <Icon name="back" stroke={2.4} />
@@ -254,13 +256,18 @@ export function Empty({ mood = 'happy', title, children }: { mood?: BoxyMood; ti
 
 /**
  * Bottom bar. `add` is where the big + goes: your own list by default, a kid's
- * list when you're on a kid list you manage, and null hides it (on someone
- * else's list, where "add" would be read as "add a gift for them").
+ * list when you're on a kid list you manage. null swaps it for a gift button
+ * that opens the Gift finder (on someone else's list, where "add" would be read
+ * as "add a gift for them").
  */
-export function Nav({ active, add = 'add' }: { active: 'home' | 'me' | 'shopping' | 'events' | ''; add?: string | null }) {
-  const tab = (key: typeof active, href: string, icon: string, label: string) => (
+export function Nav({ active, add = 'add' }: { active: 'home' | 'me' | 'shopping' | 'gifts' | ''; add?: string | null }) {
+  const { data, session } = useStore();
+  const uid = session?.user.id;
+  // A group gift someone asked me to chip in on, still unanswered.
+  const asked = !!data && data.groupMembers.some((m) => m.user_id === uid && m.status === 'invited');
+  const tab = (key: typeof active, href: string, icon: string, label: string, dot = false) => (
     <a href={'#/' + href} className={'nav-tab' + (active === key ? ' on' : '')} aria-current={active === key ? 'page' : undefined}>
-      <Icon name={icon} size={24} />{label}
+      <span className="nav-icon"><Icon name={icon} size={24} />{dot && <i className="nav-dot" aria-label="(new)" />}</span>{label}
     </a>
   );
   return (
@@ -271,9 +278,11 @@ export function Nav({ active, add = 'add' }: { active: 'home' | 'me' | 'shopping
         ? <button type="button" className="nav-add" aria-label="Add a wish" onClick={() => go(add)}>
             <Icon name="plus" size={28} stroke={3} />
           </button>
-        : <span className="nav-add-gap" aria-hidden="true" />}
-      {tab('shopping', 'shopping', 'bag', 'Shopping')}
-      {tab('events', 'events', 'calendar', 'Events')}
+        : <button type="button" className="nav-add nav-ornament" aria-label="Gift finder" onClick={() => go('finder')}>
+            <Icon name="gift" size={26} stroke={2.4} />
+          </button>}
+      {tab('shopping', 'shopping', 'bag', 'Shopping', asked)}
+      {tab('gifts', 'finder', 'gift', 'Gifts')}
     </nav>
   );
 }

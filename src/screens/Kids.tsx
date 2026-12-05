@@ -130,9 +130,17 @@ export function KidSettings({ kidId }: { kidId: string }) {
                 <b className="grow">{p?.display_name ?? 'Someone'}{m.user_id === uid ? ' (you)' : ''}</b>
                 {iManage && (on
                   ? (managerIds.length > 1 && <button className="link-btn" style={{ color: '#B3261E' }} disabled={busy}
-                      onClick={() => act(async () => { must(await supabase.from('kid_managers').delete().eq('kid_id', kidId).eq('user_id', m.user_id)); }, 'Updated')}>Remove</button>)
+                      onClick={async () => {
+                        const self = m.user_id === uid;
+                        const who = p?.display_name ?? 'them';
+                        if (!(await confirm(self
+                          ? { title: `Stop managing ${possessive(kid.name)} list?`, body: `You won't be able to add wishes for ${kid.name} or see claims on ${possessive(kid.name)} list any more. Another manager can add you back.`, yes: 'Stop managing', danger: true }
+                          : { title: `Remove ${who} as a manager?`, body: `${who} will no longer add wishes for ${kid.name} or see claims on the list.`, yes: 'Remove', danger: true }))) return;
+                        act(async () => { must(await supabase.from('kid_managers').delete().eq('kid_id', kidId).eq('user_id', m.user_id)); },
+                          self ? `You no longer manage ${possessive(kid.name)} list` : `${who} no longer manages ${possessive(kid.name)} list`);
+                      }}>Remove</button>)
                   : <button className="link-btn" disabled={busy}
-                      onClick={() => act(async () => { must(await supabase.from('kid_managers').insert({ kid_id: kidId, user_id: m.user_id })); }, 'Updated')}>Add</button>)}
+                      onClick={() => act(async () => { must(await supabase.from('kid_managers').insert({ kid_id: kidId, user_id: m.user_id })); }, `${p?.display_name ?? 'They'} can now manage ${possessive(kid.name)} list`)}>Add</button>)}
               </div>
             );
           })}

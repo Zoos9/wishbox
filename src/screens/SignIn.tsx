@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase';
-import { Boxy, Icon } from '../components/ui';
+import { BirthdayPicker, Boxy, Icon } from '../components/ui';
 import { isStandalone, signInWithPass } from '../pass';
 import { StringLights } from '../components/Festive';
 import { appTheme } from '../theme';
@@ -22,10 +22,10 @@ export function suggestUsername(name: string): string {
   return name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 20);
 }
 
-function PinInput({ value, onChange, label, autoFocus, isNew, note }: {
-  value: string; onChange: (v: string) => void; label: string; autoFocus?: boolean; isNew?: boolean; note?: React.ReactNode;
+function PinInput({ value, onChange, label, autoFocus, isNew, note, startShown = false }: {
+  value: string; onChange: (v: string) => void; label: string; autoFocus?: boolean; isNew?: boolean; note?: React.ReactNode; startShown?: boolean;
 }) {
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(startShown);
   return (
     <label className="field">
       <span className="label">{label}</span>
@@ -79,11 +79,12 @@ export function SignIn({ inviteCode, kidCode }: { inviteCode: string | null; kid
   const xmas = appTheme() === 'christmas';
   return (
     <main className="screen no-nav">
-      <div className={'welcome' + (xmas ? ' welcome-xmas' : '')}>
+      {/* Joining needs room for the form, so the welcome gets smaller. */}
+      <div className={'welcome' + (xmas ? ' welcome-xmas' : '') + (!handoff && mode === 'join' ? ' welcome-compact' : '')}>
         {xmas && <StringLights />}
-        <Boxy size={120} mood="happy" bounce label="Boxy, the Wishbox mascot" outfit={xmas ? 'santa' : 'none'} />
+        <Boxy size={!handoff && mode === 'join' ? 72 : 120} mood="happy" bounce label="Boxy, the Wishbox mascot" outfit={xmas ? 'santa' : 'none'} />
         <span className="brand">wishbox</span>
-        <p>Wish big. Spoil nothing.</p>
+        {(handoff || mode !== 'join') && <p>Wish big. Spoil nothing.</p>}
       </div>
 
       {handoff && (
@@ -157,6 +158,7 @@ function SignInForm({ prefill }: { prefill?: string | null }) {
         {busy ? 'Signing in…' : 'Sign in'}
       </button>
       <p className="hint center">You stay signed in on this phone.</p>
+      <p className="hint center">Forgot your username? Ask whoever invited you. They can look it up under Me &amp; family.</p>
     </form>
   );
 }
@@ -166,7 +168,7 @@ function JoinForm({ inviteCode, kidCode, kidName }: { inviteCode: string | null;
   const [username, setUsername] = useState('');
   const [touchedUser, setTouchedUser] = useState(false);
   const [pin, setPin] = useState('');
-  const [pin2, setPin2] = useState('');
+  const [birthday, setBirthday] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -177,14 +179,12 @@ function JoinForm({ inviteCode, kidCode, kidName }: { inviteCode: string | null;
     !name.trim() && 'your name',
     username.length < 3 && 'a username (3 or more letters)',
     pin.length !== 6 && 'a 6-digit PIN',
-    pin.length === 6 && pin2.length !== 6 && 'the PIN a second time',
   ].filter(Boolean) as string[];
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
     if (missing.length) { setErr('Almost there! Still need ' + missing.join(', ') + '.'); return; }
-    if (pin !== pin2) { setErr("The two PINs don't match."); return; }
     if (/^(\d)\1{5}$/.test(pin) || pin === '123456' || pin === '654321') { setErr('Pick a PIN that is a bit harder to guess.'); return; }
     setBusy(true);
     const { data, error } = await supabase.functions.invoke('account', {
@@ -204,6 +204,11 @@ function JoinForm({ inviteCode, kidCode, kidName }: { inviteCode: string | null;
     if (signErr) { setErr(signErr.message); return; }
     localStorage.setItem(LAST_USER, username.trim().toLowerCase());
     if (inviteCode) setPendingInvite(null);
+    // Birthday is optional; a kid's lives on the kid profile their parent made.
+    if (birthday && !kidCode) {
+      const { data: u } = await supabase.auth.getUser();
+      if (u.user) await supabase.from('profiles').update({ birthday }).eq('id', u.user.id);
+    }
   }
 
   return (
@@ -219,14 +224,15 @@ function JoinForm({ inviteCode, kidCode, kidName }: { inviteCode: string | null;
           onChange={(e) => { setTouchedUser(true); setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '')); }} placeholder="e.g. grandmajo" />
         <span className="hint">You'll type this to sign in on a new phone.</span>
       </label>
-      <PinInput label="Make a 6-digit PIN" value={pin} onChange={setPin} isNew />
-      <PinInput label="Type the PIN again" value={pin2} onChange={setPin2} isNew note={pin2.length > 0 && (
-        pin2.length === 6 && pin === pin2
-          ? <span className="pin-match ok" role="status"><Icon name="check" size={18} stroke={3} /> PINs match</span>
-          : pin2.length === 6 || !pin.startsWith(pin2)
-            ? <span className="pin-match no" role="status">These don't match yet</span>
-            : null
-      )} />
+      <PinInput label="Make a 6-digit PIN" value={pin} onChange={setPin} isNew startShown
+        note={<span className="hint">Shown so you can check it. Tap the eye to hide it.</span>} />
+      {!kidCode && (
+        <div className="field">
+          <span className="label">Your birthday <small className="muted">(optional)</small></span>
+          <BirthdayPicker value={birthday} onChange={setBirthday} />
+          <span className="hint">So family knows when to start shopping.</span>
+        </div>
+      )}
       {err && <div className="error" role="alert">{err}</div>}
       <button className="btn btn-primary btn-block" disabled={busy}>
         {busy ? 'Setting up…' : inviteCode ? 'Join the family' : kidCode ? 'Make my list mine' : 'Create my login'}

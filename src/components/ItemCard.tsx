@@ -23,7 +23,8 @@ export function ClaimStatus({ item }: { item: Item }) {
     const who = g.organizer_id === uid ? 'you' : nameOf(g.organizer_id);
     return <Chip tone={g.status === 'bought' ? 'bought' : 'partial'}>Group gift · {g.status === 'bought' ? 'bought' : 'organized'} by {who}</Chip>;
   }
-  if (st.claims.length === 0) return <Chip tone="open">Up for grabs</Chip>;
+  // Open wishes need no label: the "Claim" button says it.
+  if (st.claims.length === 0) return null;
   if (item.quantity > 1) {
     return <Chip tone={st.full ? 'bought' : 'partial'}>{st.claimedQty} of {item.quantity} claimed{st.mine ? ' · you have ' + st.mine.quantity : ''}</Chip>;
   }
@@ -32,8 +33,14 @@ export function ClaimStatus({ item }: { item: Item }) {
   return <Chip tone={c.status === 'bought' ? 'bought' : 'planned'}>{c.status === 'bought' ? 'Bought' : 'Planned'} by {who}</Chip>;
 }
 
-export function ItemCard({ item, onClick, footer, showStatus, highlight }: {
-  item: Item; onClick?: () => void; footer?: ReactNode; showStatus: boolean; highlight?: boolean;
+/** Little tree / party hat that says which occasion a wish is for. */
+export function OccasionTag({ occasion }: { occasion: Item['occasion'] }) {
+  if (occasion === 'anytime') return null;
+  return <span className={'occ-tag occ-' + occasion}>{occasion === 'christmas' ? '🎄 Christmas' : '🎂 Birthday'}</span>;
+}
+
+export function ItemCard({ item, onClick, footer, showStatus, highlight, tag = true }: {
+  item: Item; onClick?: () => void; footer?: ReactNode; showStatus: boolean; highlight?: boolean; tag?: boolean;
 }) {
   const meta = [item.store, item.price != null ? money(item.price) + (item.quantity > 1 ? ' each' : '') : null].filter(Boolean).join(' · ');
   const body = (
@@ -44,6 +51,7 @@ export function ItemCard({ item, onClick, footer, showStatus, highlight }: {
         <span className="item-meta">
           {meta && <span>{meta}</span>}
           {item.quantity > 1 && <span className="pill-count">×{item.quantity}</span>}
+          {tag && <OccasionTag occasion={item.occasion} />}
         </span>
         {item.note && <span className="item-note">"{item.note}"</span>}
         {showStatus && <ClaimStatus item={item} />}

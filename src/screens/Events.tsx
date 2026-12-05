@@ -1,11 +1,17 @@
 import { useStore } from '../store';
-import { Avatar, Boxy, Icon, Nav } from '../components/ui';
+import { Avatar, Boxy, Header, Icon, Nav } from '../components/ui';
+import { assignGifts, BDAY_WINDOW, giftPlan, myGiftIds } from '../needs';
 import { appTheme } from '../theme';
-import { ageOn, daysBetween, daysUntilChristmas, nextBirthday, possessive, shortDate } from '../lib';
+import { ageOn, back, daysBetween, daysUntilChristmas, nextBirthday, possessive, shortDate } from '../lib';
 
 export function Events() {
-  const { people } = useStore();
+  const { people, data, session } = useStore();
   const now = new Date();
+  if (!data) return null;
+  const uid = session!.user.id;
+  const plan = giftPlan(data, people, uid);
+  const mine = myGiftIds(data, uid);
+  const hasBdayGift = (p: typeof people[number]) => [...assignGifts(data, p, mine).values()].includes('birthday');
   const xmasDays = daysUntilChristmas(now);
   const bdays = people
     .map((p) => ({ p, when: nextBirthday(p.birthday, now) }))
@@ -17,13 +23,13 @@ export function Events() {
   return (
     <>
       <main className="screen">
-        <div className="top"><div className="top-text"><h1>Coming up</h1></div></div>
+        <Header title="Birthdays & dates" onBack={() => back('finder')} />
 
         <a className="countdown" href="#/finder" style={{ textDecoration: 'none' }}>
           <div className="countdown-num"><b>{xmasDays}</b><small>{appTheme() === 'christmas' ? (xmasDays === 1 ? 'sleep' : 'sleeps') : xmasDays === 1 ? 'day' : 'days'}</small></div>
           <div>
             <h2 style={{ fontSize: 20 }}>Christmas</h2>
-            <p>Dec 25 · tap to pick gifts for everyone</p>
+            <p>Dec 25 · {plan.others.length ? `${plan.xCovered} of ${plan.others.length} covered by you` : 'tap to pick gifts'}</p>
           </div>
         </a>
 
@@ -39,7 +45,12 @@ export function Events() {
                     <b>{p.isMe ? 'Your' : possessive(p.name)} birthday{age != null && p.kind === 'k' ? ` · turns ${age}` : ''}</b>
                     <div className="hint" style={{ fontSize: 14 }}>{shortDate(when)}</div>
                   </div>
-                  <span className="pill-count">{days === 0 ? 'Today!' : days === 1 ? 'Tomorrow' : `${days} days`}</span>
+                  <span className="list" style={{ gap: 4, alignItems: 'flex-end' }}>
+                    <span className="pill-count">{days === 0 ? 'Today!' : days === 1 ? 'Tomorrow' : `${days} days`}</span>
+                    {!p.isMe && (hasBdayGift(p)
+                      ? <span className="cover-ok"><Icon name="check" size={14} stroke={3} /> Got a gift</span>
+                      : days <= BDAY_WINDOW && <span className="cover-no">No gift yet</span>)}
+                  </span>
                 </a>
               );
             })}
@@ -60,7 +71,7 @@ export function Events() {
           <div className="empty"><Boxy size={90} mood="sleep" /><p>Birthdays show up here once people add them to their profile.</p></div>
         )}
       </main>
-      <Nav active="events" />
+      <Nav active="gifts" />
     </>
   );
 }

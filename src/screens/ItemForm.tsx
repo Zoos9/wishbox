@@ -5,6 +5,7 @@ import { Boxy, Icon, Thumb, useConfirm } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { back, findUrl, go, queryParam, storeFromUrl, titleFromUrl } from '../lib';
 import type { Item, Occasion } from '../types';
+import { nextOccasion, OCCASION_LABEL } from '../needs';
 
 interface Unfurled { title?: string; image?: string; price?: number; store?: string }
 
@@ -15,11 +16,6 @@ async function unfurl(url: string): Promise<Unfurled> {
     return (data ?? {}) as Unfurled;
   });
   return Promise.race([call, timeout]);
-}
-
-function defaultOccasion(): Occasion {
-  const m = new Date().getMonth();
-  return m >= 9 ? 'christmas' : 'anytime';
 }
 
 export function ItemForm({ editId }: { editId?: string }) {
@@ -41,7 +37,10 @@ export function ItemForm({ editId }: { editId?: string }) {
   const [store, setStore] = useState(editing?.store ?? '');
   const [qty, setQty] = useState(editing?.quantity ?? 1);
   const [note, setNote] = useState(editing?.note ?? '');
-  const [occasion, setOccasion] = useState<Occasion>(editing?.occasion ?? defaultOccasion());
+  // New wishes default to what's coming up next for whoever the list belongs to.
+  const [occasionPick, setOccasion] = useState<Occasion | null>(editing?.occasion ?? null);
+  const owner = target === 'me' ? people.find((p) => p.isMe && p.kind === 'u') : people.find((p) => p.key === target);
+  const occasion: Occasion = occasionPick ?? nextOccasion(owner);
   const [looking, setLooking] = useState(false);
   const [found, setFound] = useState<'yes' | 'partial' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -183,7 +182,7 @@ export function ItemForm({ editId }: { editId?: string }) {
 
   return (
     <main className="screen no-nav">
-      <div className="top">
+      <div className="top top-festive">
         <button type="button" className="link-btn" onClick={() => back('me')}>Cancel</button>
         <div className="top-text center"><h1 style={{ fontSize: 22 }}>{editing ? 'Edit wish' : 'New wish'}</h1></div>
         <span style={{ width: 56 }} />
@@ -232,7 +231,7 @@ export function ItemForm({ editId }: { editId?: string }) {
             {!url && (
               <button type="button" className="link-btn" style={{ alignSelf: 'flex-start', padding: 0 }}
                 onClick={() => go(target.startsWith('k:') ? 'import?kid=' + target.slice(2) : 'import')}>
-                Got a whole wish list or lots of links? Import them all at once
+                Lots of links or an Amazon list? Import them
               </button>
             )}
           </div>
@@ -262,7 +261,7 @@ export function ItemForm({ editId }: { editId?: string }) {
         )}
 
         <details className="more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
-          <summary>More details: {[!url && 'price', 'store', 'how many', 'note', 'occasion'].filter(Boolean).join(', ')}</summary>
+          <summary>More details: {[!url && 'price', 'store', 'how many', 'note'].filter(Boolean).join(', ')}</summary>
           <div className="list" style={{ gap: 14, marginTop: 12 }}>
             <div className="row">
               {(editing || !url) && (
@@ -288,18 +287,19 @@ export function ItemForm({ editId }: { editId?: string }) {
               <span className="label">Note for gifters</span>
               <textarea className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. The white one, not pink. Size M." />
             </label>
-            <div className="field">
-              <span className="label">For</span>
-              <div className="seg" role="radiogroup" aria-label="Occasion">
-                {(['christmas', 'birthday', 'anytime'] as Occasion[]).map((o) => (
-                  <button key={o} type="button" role="radio" aria-checked={occasion === o} onClick={() => setOccasion(o)}>
-                    {o[0].toUpperCase() + o.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         </details>
+
+        <div className="field">
+          <span className="label">Wish for</span>
+          <div className="seg" role="radiogroup" aria-label="Occasion">
+            {(['christmas', 'birthday', 'anytime'] as Occasion[]).map((o) => (
+              <button key={o} type="button" role="radio" aria-checked={occasion === o} onClick={() => setOccasion(o)}>
+                {o === 'christmas' ? '🎄 ' : o === 'birthday' ? '🎂 ' : ''}{OCCASION_LABEL[o]}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {err && <div className="error" role="alert">{err}</div>}
         <button className="btn btn-primary btn-block" disabled={busy || !title.trim()}>

@@ -5,6 +5,9 @@ import { App } from './App';
 import './styles.css';
 import './theme.css';
 
+// "Bigger text" (Me & family) is remembered on this phone.
+try { if (localStorage.getItem('wishbox-big-text') === '1') document.documentElement.classList.add('big-text'); } catch { /* private mode */ }
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StoreProvider>

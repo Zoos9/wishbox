@@ -4,8 +4,8 @@ import { must, useStore } from '../store';
 import { Avatar, Boxy, Header, Icon, Nav, Thumb } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { confetti, ClaimSheet } from './ClaimSheet';
-import { back, money, nextBirthday, possessive, shortDate } from '../lib';
-import { giftPlan } from '../needs';
+import { friendly, money, nextBirthday, possessive, shortDate } from '../lib';
+import { giftForLabel, giftPlan } from '../needs';
 import type { Item } from '../types';
 
 /** How many open wishes to show per person before "See all". */
@@ -18,20 +18,35 @@ const PER_PERSON = 4;
 export function Finder() {
   const { data, people, session, reload, toast } = useStore();
   const [busy, setBusy] = useState<string | null>(null);
+  // People who just got covered: they fold away gently instead of vanishing.
+  const [done, setDone] = useState<{ key: string; text: string }[]>([]);
   const [open, setOpen] = useState<Item | null>(null);
   if (!data) return null;
   const uid = session!.user.id;
   const { needs, covered, others } = giftPlan(data, people, uid);
 
-  async function claim(item: Item, name: string) {
+  async function claim(item: Item, key: string, name: string) {
+    if (!data) return;
     setBusy(item.id);
+    const label = giftForLabel(data, people, uid, item);
     try {
-      must(await supabase.from('claims').insert({ item_id: item.id, status: 'planned', quantity: 1 }));
+      const row = must(await supabase.from('claims').insert({ item_id: item.id, status: 'planned', quantity: 1 }).select('id').single()) as { id: string };
+      const text = `${name} is covered${label ? ' ' + label : ''}`;
+      setDone((d) => [...d.filter((x) => x.key !== key), { key, text }]);
+      window.setTimeout(() => setDone((d) => d.filter((x) => x.key !== key)), 4500);
       await reload();
-      toast(`Claimed! ${name} won't know.`);
+      toast(`Claimed${label ? ' ' + label : ''}! ${name} won't know.`, {
+        label: 'Undo',
+        run: async () => {
+          setDone((d) => d.filter((x) => x.key !== key));
+          await supabase.from('claims').delete().eq('id', row.id);
+          await reload();
+        },
+      });
       confetti();
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e));
+      toast(friendly(e));
+      await reload();
     } finally {
       setBusy(null);
     }
@@ -40,7 +55,12 @@ export function Finder() {
   return (
     <>
       <main className="screen">
-        <Header title="Gift finder" sub="Who still needs a gift from you" onBack={() => back('')} />
+        <Header title="Gift finder" sub="Who still needs a gift from you"
+          right={<a className="btn btn-small btn-white" href="#/events"><Icon name="calendar" size={18} /> Birthdays</a>} />
+
+        {done.filter((d) => !needs.some((n) => n.person.key === d.key)).map((d) => (
+          <div key={d.key} className="finder-done" role="status"><Icon name="check" size={18} stroke={3} /> {d.text}</div>
+        ))}
 
         {others.length === 0 ? (
           <div className="card row" style={{ alignItems: 'center' }}>
@@ -51,7 +71,7 @@ export function Finder() {
           <div className="empty">
             <Boxy size={110} mood="happy" bounce />
             <h2>You've got everyone covered!</h2>
-            <p>Nice work. Check <a href="#/shopping">My shopping</a> for what's left to buy and wrap.</p>
+            <p>Nice work. Check <a href="#/shopping">My shopping</a> for what's left to buy.</p>
           </div>
         ) : null}
 
@@ -96,7 +116,7 @@ export function Finder() {
                             <Icon name="link" size={18} /> {it.store || 'Store'}
                           </a>
                         )}
-                        <button className="btn btn-small btn-primary grow" disabled={busy === it.id} onClick={() => claim(it, p.name)}>
+                        <button className="btn btn-small btn-primary grow" disabled={busy === it.id} onClick={() => claim(it, p.key, p.name)}>
                           {busy === it.id ? 'Claiming…' : "I'll get this"}
                         </button>
                       </div>
@@ -115,7 +135,7 @@ export function Finder() {
           <p className="hint center"><Icon name="check" size={16} stroke={3} /> Already covered: {covered.map((p) => p.name).join(', ')}</p>
         )}
       </main>
-      <Nav active="home" />
+      <Nav active="gifts" />
       {open && <ClaimSheet item={open} onClose={() => setOpen(null)} canEdit={false} />}
     </>
   );

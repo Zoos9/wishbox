@@ -4,6 +4,7 @@ import { must, useStore } from '../store';
 import { Boxy, Icon, Thumb } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { back, money, queryParam, storeFromUrl, titleFromUrl } from '../lib';
+import { nextOccasion } from '../needs';
 import type { Occasion } from '../types';
 
 interface Row {
@@ -90,10 +91,6 @@ const PROBLEM: Record<string, string> = {
   error: "Boxy couldn't open that list just now. Try again in a minute, or paste the item links instead.",
 };
 
-function defaultOccasion(): Occasion {
-  return new Date().getMonth() >= 9 ? 'christmas' : 'anytime';
-}
-
 export function ImportList() {
   const { data, session, people, reload, toast } = useStore();
   const uid = session!.user.id;
@@ -109,7 +106,9 @@ export function ImportList() {
   const [listName, setListName] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [capped, setCapped] = useState(false);
-  const [occasion, setOccasion] = useState<Occasion>(defaultOccasion());
+  const [occasionPick, setOccasion] = useState<Occasion | null>(null);
+  const owner = target === 'me' ? people.find((p) => p.isMe && p.kind === 'u') : people.find((p) => p.key === target);
+  const occasion: Occasion = occasionPick ?? nextOccasion(owner);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -240,11 +239,12 @@ export function ImportList() {
     }
   }
 
+  const readyCount = allUrls(text).length;
   const targetName = target === 'me' || target === myKid?.key ? 'my list' : `${people.find((p) => p.key === target)?.name ?? ''}'s list`;
 
   return (
     <main className="screen no-nav">
-      <div className="top">
+      <div className="top top-festive">
         <button type="button" className="link-btn" onClick={() => back('me')}>Cancel</button>
         <div className="top-text center"><h1 style={{ fontSize: 22 }}>Import a list</h1></div>
         <span style={{ width: 56 }} />
@@ -260,6 +260,13 @@ export function ImportList() {
             </div>
           </div>
 
+          {readyCount > 0 && (
+            <div className="tray" role="status">
+              <Icon name="link" size={20} />
+              <b className="grow">{readyCount} {readyCount === 1 ? 'link' : 'links'} ready</b>
+              <button type="button" className="link-btn" onClick={() => setText('')}>Clear</button>
+            </div>
+          )}
           <label className="field">
             <span className="label">Links</span>
             <textarea className="input" rows={5} value={text} placeholder="https://www.amazon.com/hz/wishlist/ls/…"
@@ -269,16 +276,27 @@ export function ImportList() {
             <button type="button" className="btn btn-soft btn-block" onClick={async () => {
               try {
                 const t = await navigator.clipboard.readText();
-                if (allUrls(t).length) { setText(t); run(t); } else setErr("There's no link on your clipboard yet.");
+                const found = allUrls(t);
+                if (!found.length) { setErr("There's no link on your clipboard yet."); return; }
+                setErr(null);
+                // A whole wish list: go straight to it. Single item links pile up in the tray.
+                if (found.some(maybeList) && readyCount === 0) { setText(t); run(t); return; }
+                const have = new Set(allUrls(text));
+                const fresh = found.filter((u) => !have.has(u));
+                if (!fresh.length) { setErr('That link is already in the tray. Copy another one.'); return; }
+                setText((old) => (old.trim() ? old.trim() + '\n' : '') + fresh.join('\n'));
+                toast(fresh.length === 1 ? 'Added. Copy another link, or tap Find my wishes.' : `Added ${fresh.length} links`);
               } catch { setErr('Your phone blocked pasting. Long-press the box and choose Paste.'); }
             }}>
-              <Icon name="copy" /> Paste from clipboard
+              <Icon name="copy" /> {readyCount > 0 ? 'Paste another link' : 'Paste from clipboard'}
             </button>
           )}
 
           {problem && <div className="error" role="alert">{problem}</div>}
           {err && <div className="error" role="alert">{err}</div>}
-          <button className="btn btn-primary btn-block" disabled={!text.trim()} onClick={() => run(text)}>Find my wishes</button>
+          <button className="btn btn-primary btn-block" disabled={!text.trim()} onClick={() => run(text)}>
+            Find my {readyCount > 1 ? readyCount + ' ' : ''}wishes
+          </button>
 
           <details className="card">
             <summary><b>How do I get my Amazon list link?</b></summary>
@@ -319,7 +337,7 @@ export function ImportList() {
             {rows.map((r) => (
               <button key={r.key} type="button" role="checkbox" aria-checked={r.picked} className="option import-row" onClick={() => toggle(r.key)}>
                 <span className="tick" aria-hidden="true">{r.picked && <Icon name="check" size={16} stroke={3} />}</span>
-                <Thumb src={r.image} tint={tintFor(r.url || r.title)} size={52} />
+                <Thumb src={r.image} tint={tintFor(r.url || r.title)} size={52} title={r.title} />
                 <span className="grow" style={{ minWidth: 0 }}>
                   <b className="clamp2">{r.title}</b>
                   <small>
@@ -331,11 +349,11 @@ export function ImportList() {
           </div>
 
           <div className="field">
-            <span className="label">For</span>
+            <span className="label">Wishes for</span>
             <div className="seg" role="radiogroup" aria-label="Occasion">
               {(['christmas', 'birthday', 'anytime'] as Occasion[]).map((o) => (
                 <button key={o} type="button" role="radio" aria-checked={occasion === o} onClick={() => setOccasion(o)}>
-                  {o[0].toUpperCase() + o.slice(1)}
+                  {o === 'christmas' ? '🎄 ' : o === 'birthday' ? '🎂 ' : ''}{o[0].toUpperCase() + o.slice(1)}
                 </button>
               ))}
             </div>

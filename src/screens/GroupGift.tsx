@@ -10,6 +10,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
   const { data, session, personFor, reload, toast, nameOf } = useStore();
   const [confirmEl, confirm] = useConfirm();
   const [inviting, setInviting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const [amount, setAmount] = useState<string | null>(null);
   const [editNote, setEditNote] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
@@ -92,6 +93,16 @@ export function GroupGift({ itemId }: { itemId: string }) {
           </p>
         </div>
 
+        {group.status !== 'bought' && me?.status === 'invited' && !isOrganizer && (
+          <div className="card list answer-card">
+            <b>{nameOf(group.organizer_id)} asked you to chip in. Are you in?</b>
+            <div className="row">
+              <button className="btn btn-primary grow" disabled={busy} onClick={() => setAmount('')}>I'm in</button>
+              <button className="btn btn-white grow" disabled={busy} onClick={() => setMine({ status: 'out' })}>Not this time</button>
+            </div>
+          </div>
+        )}
+
         <div className="card">
           {members.map((m) => {
             const p = data.profiles[m.user_id];
@@ -122,11 +133,8 @@ export function GroupGift({ itemId }: { itemId: string }) {
           <div className="card row"><Boxy size={56} mood="wow" /><b>{isOrganizer ? 'You bought it!' : `${nameOf(group.organizer_id)} bought it.`} Settle up between you.</b></div>
         ) : (
           <>
-            {(!me || me.status !== 'in') && !isOrganizer && (
-              <div className="row">
-                <button className="btn btn-primary grow" disabled={busy} onClick={() => setAmount('')}>I'm in</button>
-                {me?.status === 'invited' && <button className="btn btn-white grow" disabled={busy} onClick={() => setMine({ status: 'out' })}>Not this time</button>}
-              </div>
+            {(!me || me.status === 'out') && !isOrganizer && (
+              <button className="btn btn-primary btn-block" disabled={busy} onClick={() => setAmount('')}>{me ? 'Actually, count me in' : "I'm in"}</button>
             )}
             {me?.status === 'in' && (
               <div className="row">
@@ -164,16 +172,30 @@ export function GroupGift({ itemId }: { itemId: string }) {
       {inviting && (
         <Sheet onClose={() => setInviting(false)} label="Invite someone">
           <h2>Who should chip in?</h2>
+          <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }}
+            onClick={() => setPicked(picked.length === invitable.length ? [] : invitable)}>
+            {picked.length === invitable.length ? 'Clear' : 'Pick everyone'}
+          </button>
           {invitable.map((id) => {
             const p = data.profiles[id];
+            const on = picked.includes(id);
             return (
-              <button key={id} className="option" disabled={busy}
-                onClick={() => act(async () => { must(await supabase.from('gift_group_members').insert({ group_id: group.id, user_id: id })); setInviting(false); }, `Invited ${p?.display_name ?? ''}`)}>
+              <button key={id} type="button" className="option" role="checkbox" aria-checked={on}
+                onClick={() => setPicked(on ? picked.filter((x) => x !== id) : [...picked, id])}>
+                <span className={'tick' + (on ? ' on' : '')}>{on && <Icon name="check" size={16} stroke={3} />}</span>
                 <Avatar name={p?.display_name ?? '?'} color={p?.color ?? '#EEE'} size={38} /><b>{p?.display_name ?? 'Someone'}</b>
               </button>
             );
           })}
-          <p className="hint">They'll see it in their Shopping tab.</p>
+          <button className="btn btn-primary btn-block" disabled={busy || picked.length === 0}
+            onClick={() => act(async () => {
+              must(await supabase.from('gift_group_members').insert(picked.map((id) => ({ group_id: group.id, user_id: id }))));
+              setInviting(false);
+              setPicked([]);
+            }, picked.length === 1 ? `Invited ${data.profiles[picked[0]]?.display_name ?? ''}` : `Invited ${picked.length} people`)}>
+            {picked.length > 1 ? `Invite ${picked.length} people` : 'Invite'}
+          </button>
+          <p className="hint">They'll see it on their Home screen.</p>
         </Sheet>
       )}
 

@@ -3,7 +3,8 @@ import { useStore } from '../store';
 import { Avatar, Boxy, Empty, Header, Icon, Nav } from '../components/ui';
 import { ItemCard } from '../components/ItemCard';
 import { ClaimSheet } from './ClaimSheet';
-import { ageOn, back, go, itemState, nextBirthday, possessive, queryParam, shortDate } from '../lib';
+import { ageOn, back, daysUntilChristmas, go, itemState, nextBirthday, possessive, queryParam, shortDate } from '../lib';
+import { BDAY_WINDOW } from '../needs';
 import type { Item, Occasion } from '../types';
 import { Balloons, Bunting } from '../components/Festive';
 import { appTheme, daysToBirthday, listTheme } from '../theme';
@@ -53,13 +54,27 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
       case 'open': return !itemState(data, i, uid).full;
       case 'cheap': return i.price != null && i.price < 30;
       case 'all': return true;
-      default: return i.occasion === filter;
+      // "Anytime" wishes are fair game for a birthday or Christmas too.
+      default: return i.occasion === filter || (filter !== 'anytime' && i.occasion === 'anytime');
     }
   });
 
   // On someone else's list: what's still up for grabs first, taken ones folded away.
   const open = shown.filter((i) => !itemState(data, i, uid).full || itemState(data, i, uid).mine);
   const taken = shown.filter((i) => !open.includes(i));
+
+  // With a birthday coming up, split the open wishes by occasion so nobody buys
+  // a birthday present off the Christmas wishes (or the other way round).
+  const toBdayDays = daysToBirthday(person);
+  const bdaySoon = toBdayDays != null && toBdayDays <= BDAY_WINDOW;
+  const splitUp = !mine && filter === 'all' && bdaySoon && open.some((i) => i.occasion === 'birthday') && open.some((i) => i.occasion === 'christmas');
+  const sections: { key: string; title: string; items: Item[] }[] = splitUp
+    ? [
+        { key: 'birthday', days: toBdayDays!, title: `For ${possessive(person.name)} birthday`, items: open.filter((i) => i.occasion === 'birthday') },
+        { key: 'christmas', days: daysUntilChristmas(), title: 'For Christmas', items: open.filter((i) => i.occasion === 'christmas') },
+      ].sort((a, z) => a.days - z.days).concat([{ key: 'anytime', days: 999, title: 'Anytime', items: open.filter((i) => i.occasion === 'anytime') }])
+        .filter((x) => x.items.length)
+    : [{ key: 'all', title: '', items: open }];
 
   const filters: [Filter, string][] = mine
     ? [['all', `All ${all.length}`], ['christmas', 'Christmas'], ['birthday', 'Birthday'], ['anytime', 'Anytime']]
@@ -79,7 +94,8 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   // Someone else's list wears the outfit of what's coming up for them (or the occasion filter picked).
   // My own list dresses up for Christmas too.
   const theme = mine ? (appTheme() === 'christmas' ? 'christmas' : null) : listTheme(person, filter);
-  const toBday = daysToBirthday(person);
+  const toBday = toBdayDays;
+  const xDays = daysUntilChristmas();
   const zone = theme === 'christmas' ? 'Elf zone.' : theme === 'birthday' ? 'Party zone.' : 'Secret zone.';
 
   const title = mine && kind === 'u' ? 'My wishes' : possessive(person.name) + ' wishes';
@@ -104,6 +120,12 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
             {theme === 'christmas' && <Boxy size={60} outfit="santa" mood={mine ? 'shy' : 'happy'} />}
             {theme === 'anytime' && <Boxy size={56} />}
           </div>
+          {theme === 'christmas' && xDays <= 30 && (
+            <div className="xmas-count">
+              <b>{xDays === 0 ? 'Today!' : xDays}</b>
+              <span>{xDays === 0 ? 'Merry Christmas!' : `${xDays === 1 ? 'sleep' : 'sleeps'} till Christmas`}</span>
+            </div>
+          )}
           {theme === 'birthday' && (
             <div className="party-row">
               <div className="party-count">
@@ -153,7 +175,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
               <Icon name="plus" /> {kind === 'k' && !mine ? `Add for ${person.name}` : 'Add a wish'}
             </button>
             <button className="btn btn-white" onClick={() => go(kind === 'k' ? `import?kid=${id}` : 'import')}>
-              <Icon name="down" /> Import a list
+              <Icon name="import" /> Import a list
             </button>
           </div>
         )}
@@ -173,15 +195,16 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           </div>
         ) : (
           <>
-            {open.length > 0 ? (
-              <div className="list">
-                {open.map((item) => (
-                  <ItemCard key={item.id} item={item} showStatus={showStatus} highlight={item.id === fresh}
+            {open.length > 0 ? sections.map((sec) => (
+              <section key={sec.key} className="list">
+                {sec.title && <h2 className={'occ-head occ-head-' + sec.key}>{sec.title}</h2>}
+                {sec.items.map((item) => (
+                  <ItemCard key={item.id} item={item} showStatus={showStatus} highlight={item.id === fresh} tag={!splitUp}
                     onClick={() => setClaiming(item)}
                     footer={<span className="claim-pill">{itemState(data, item, uid).mine ? 'Yours · change' : 'Claim'}</span>} />
                 ))}
-              </div>
-            ) : (
+              </section>
+            )) : (
               <div className="card row" style={{ alignItems: 'center' }}>
                 <Boxy size={54} mood="happy" />
                 <p className="hint grow">Everything here is taken. Nice work, family! Check back if {person.name} adds more.</p>
