@@ -9,7 +9,10 @@ import type { Item } from '../types';
 export function confetti() {
   const box = document.createElement('div');
   box.className = 'confetti';
-  const colors = ['#5B3FD6', '#FF6B57', '#FFC94A', '#0E6B52', '#FFB3A8'];
+  // At Christmas the confetti turns into snow, holly and gold.
+  const colors = document.body.dataset.theme === 'christmas'
+    ? ['#FFFFFF', '#D93A3A', '#FFC94A', '#1F6B4F', '#FFFFFF']
+    : ['#5B3FD6', '#FF6B57', '#FFC94A', '#0E6B52', '#FFB3A8'];
   for (let i = 0; i < 36; i++) {
     const p = document.createElement('i');
     p.style.left = Math.random() * 100 + 'vw';

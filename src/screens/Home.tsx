@@ -1,5 +1,7 @@
 import { useStore } from '../store';
-import { Avatar, Empty, Icon, Nav } from '../components/ui';
+import { Avatar, Boxy, Empty, Icon, Nav } from '../components/ui';
+import { StringLights, ThemeBadge } from '../components/Festive';
+import { appTheme, listTheme } from '../theme';
 import { ageOn, daysUntilChristmas, itemState, nextBirthday, shortDate, daysBetween, go } from '../lib';
 import type { Person } from '../types';
 
@@ -33,27 +35,47 @@ export function Home() {
     return fresh ? 'New wish today' : '';
   };
 
+  const xmas = appTheme() === 'christmas';
+
   const ordered = [...people].sort((a, b) => Number(a.isMe) - Number(b.isMe));
 
   return (
     <>
       <main className="screen">
-        <div className="top">
-          <div className="top-text">
-            <span className="top-sub">{data.family.name}</span>
-            <h1 style={{ fontSize: 30 }}>Hi {me.display_name}!</h1>
+        {xmas ? (
+          <div className="xmas-hero">
+            <div className="top">
+              <div className="top-text">
+                <span className="top-sub">{data.family.name}</span>
+                <h1 style={{ fontSize: 30 }}>{days === 0 ? 'Merry Christmas' : 'Hi'}, {me.display_name}!</h1>
+              </div>
+              <Boxy size={84} outfit="santa" mood="happy" bounce />
+              <button type="button" className="icon-btn" aria-label="You and your family"
+                style={{ borderRadius: '50%', width: 48, height: 48, background: me.color }}
+                onClick={() => go('family')}>
+                <span style={{ fontFamily: 'var(--head)', fontSize: 22 }}>{me.display_name[0]?.toUpperCase()}</span>
+              </button>
+            </div>
+            <StringLights />
           </div>
-          <button type="button" className="icon-btn" aria-label="You and your family"
-            style={{ borderRadius: '50%', width: 48, height: 48, background: me.color }}
-            onClick={() => go('family')}>
-            <span style={{ fontFamily: 'var(--head)', fontSize: 22 }}>{me.display_name[0]?.toUpperCase()}</span>
-          </button>
-        </div>
+        ) : (
+          <div className="top">
+            <div className="top-text">
+              <span className="top-sub">{data.family.name}</span>
+              <h1 style={{ fontSize: 30 }}>Hi {me.display_name}!</h1>
+            </div>
+            <button type="button" className="icon-btn" aria-label="You and your family"
+              style={{ borderRadius: '50%', width: 48, height: 48, background: me.color }}
+              onClick={() => go('family')}>
+              <span style={{ fontFamily: 'var(--head)', fontSize: 22 }}>{me.display_name[0]?.toUpperCase()}</span>
+            </button>
+          </div>
+        )}
 
         <div className="countdown">
-          <div className="countdown-num"><b>{days}</b><small>{days === 1 ? 'DAY' : 'DAYS'}</small></div>
+          <div className="countdown-num"><b>{days}</b><small>{xmas ? (days === 1 ? 'SLEEP' : 'SLEEPS') : days === 1 ? 'DAY' : 'DAYS'}</small></div>
           <div>
-            <h2 style={{ fontSize: 20 }}>{days === 0 ? 'Merry Christmas!' : 'Christmas'}</h2>
+            <h2 style={{ fontSize: 20 }}>{days === 0 ? 'Merry Christmas!' : xmas ? 'Till Christmas' : 'Christmas'}</h2>
             <p>
               {others.length === 0
                 ? 'Invite the family so you can see their lists.'
@@ -83,6 +105,7 @@ export function Home() {
             const pct = items.length ? Math.round(((items.length - open) / items.length) * 100) : 0;
             return (
               <a key={p.key} className="person" href={p.isMe && p.kind === 'u' ? '#/me' : `#/${p.kind === 'u' ? 'p' : 'k'}/${p.id}`}>
+                {!p.isMe && <ThemeBadge theme={listTheme(p)} />}
                 <div className="person-top">
                   <Avatar name={p.name} color={p.color} />
                   <span style={{ minWidth: 0 }}><b>{p.isMe ? 'You' : p.name}</b><small>{sub(p)}</small></span>
@@ -102,7 +125,7 @@ export function Home() {
         {myCount < 5 && (
           <a className="note-card" href="#/me">
             <Icon name="heart" size={26} />
-            <span>{myCount === 0 ? 'Your list is empty. Add a few wishes so people know what you like.' : `Your list has ${myCount} ${myCount === 1 ? 'wish' : 'wishes'}. Add a few more so people have choices.`}</span>
+            <span>{xmas && 'Elf tip: '}{myCount === 0 ? 'Your list is empty. Add a few wishes so people know what you like.' : `Your list has ${myCount} ${myCount === 1 ? 'wish' : 'wishes'}. Add a few more so people have choices.`}</span>
           </a>
         )}
       </main>
