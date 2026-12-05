@@ -18,10 +18,12 @@ and others chip in (no payments in the app).
 - `supabase/tests/surprise_shield_test.sql`: 43 checks where family members try
   to peek and must fail. Runs on every push (see `.github/workflows/deploy.yml`),
   and again against the live database after each deploy, always rolled back.
+- `supabase/functions/account/`: makes logins (username + PIN) and resets PINs.
 - `supabase/functions/unfurl/`: reads a product link for its name, photo and price.
   Stores that block it fall back to typing the details in.
-- Sign-in is email + 6-digit code (no passwords, no magic links, because iPhone
-  home-screen apps keep their own login).
+- Sign-in is a username + 6-digit PIN, no email. Accounts are made by the
+  `account` edge function from a family invite link; family admins can reset
+  a forgotten PIN in the app.
 
 ## Setup secrets (GitHub → Settings → Secrets → Actions)
 
@@ -29,7 +31,6 @@ and others chip in (no payments in the app).
 | --- | --- |
 | `SUPABASE_ACCESS_TOKEN` | Supabase personal access token |
 | `SUPABASE_DB_PASSWORD` | Database password of the `wishbox` project |
-| `SMTP_USER` / `SMTP_PASS` | Gmail address + Gmail app password that send the sign-in codes |
 
 Pages source must be set to **GitHub Actions**.
 

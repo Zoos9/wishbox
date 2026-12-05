@@ -3,6 +3,7 @@ export type Occasion = 'christmas' | 'birthday' | 'anytime';
 export interface Profile {
   id: string;
   display_name: string;
+  username: string | null;
   color: string;
   birthday: string | null;
 }

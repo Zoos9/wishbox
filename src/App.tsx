@@ -66,7 +66,10 @@ export function App() {
     return <main className="screen no-nav"><Boxy size={100} mood="sleep" /><p className="hint">Wishbox isn't connected to its database yet.</p></main>;
   }
   if (!authReady) return <Spinner />;
-  if (!session) return <SignIn inviteCode={route[0] === 'join' ? route[1] ?? null : pendingInvite()} />;
+  if (!session) {
+    return <SignIn inviteCode={route[0] === 'join' ? route[1] ?? null : pendingInvite()}
+      kidCode={route[0] === 'kidjoin' ? route[1] ?? null : localStorage.getItem(KID_LINK)} />;
+  }
   if (error && !data) {
     return (
       <main className="screen no-nav">

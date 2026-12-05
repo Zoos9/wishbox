@@ -59,8 +59,7 @@ jobs:
         with:
           path: dist
 
-  # Database changes, sign-in email settings and the link reader go to
-  # Supabase. Skipped until the secrets exist.
+  # Database changes, auth settings and the functions go to Supabase. Skipped until the secrets exist.
   supabase:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: shield-tests
@@ -68,8 +67,6 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SMTP_USER: ${{ secrets.SMTP_USER }}
-      SMTP_PASS: ${{ secrets.SMTP_PASS }}
       SUPABASE_YES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -99,14 +96,14 @@ jobs:
           echo "$out" | tail -20
           npx --yes $SUPABASE_CLI db query --remote "drop schema if exists wb_test cascade" --yes >/dev/null 2>&1
           echo "$out" | grep -q "ALL GOOD - SURPRISE SHIELD" || { echo "::error::Shield tests failed on the live database"; exit 1; }
-      - name: Sign-in email settings
+      - name: Auth settings
+        if: steps.check.outputs.ready == 'true'
+        run: npx --yes $SUPABASE_CLI config push --yes
+      - name: Functions (link reader, accounts)
         if: steps.check.outputs.ready == 'true'
         run: |
-          if [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASS" ]; then node .github/scripts/no-smtp-config.mjs; fi
-          npx --yes $SUPABASE_CLI config push --yes
-      - name: Link reader function
-        if: steps.check.outputs.ready == 'true'
-        run: npx --yes $SUPABASE_CLI functions deploy unfurl --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
+          npx --yes $SUPABASE_CLI functions deploy unfurl --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
+          npx --yes $SUPABASE_CLI functions deploy account --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

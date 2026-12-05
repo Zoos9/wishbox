@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, ColorPick, Header, Icon, Nav } from '../components/ui';
+import { Avatar, ColorPick, Header, Icon, Nav, Sheet } from '../components/ui';
 import { back, go } from '../lib';
 
 export function inviteUrl(code: string) {
@@ -14,6 +14,7 @@ export function Family() {
   const [color, setColor] = useState(me?.color ?? '#FFC94A');
   const [birthday, setBirthday] = useState(me?.birthday ?? '');
   const [busy, setBusy] = useState(false);
+  const [pinFor, setPinFor] = useState<{ id: string; name: string } | null>(null);
   if (!data || !me) return null;
   const uid = session!.user.id;
   const isAdmin = data.members.some((m) => m.user_id === uid && m.role === 'admin');
@@ -75,7 +76,7 @@ export function Family() {
             <span className="label">Birthday</span>
             <input className="input" type="date" value={birthday ?? ''} onChange={(e) => setBirthday(e.target.value)} />
           </label>
-          <span className="hint">Signed in as {session!.user.email}</span>
+          <span className="hint">Your username: <b>{me.username ?? session!.user.email}</b></span>
           {dirty && <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={saveProfile}>Save</button>}
         </section>
 
@@ -102,7 +103,10 @@ export function Family() {
                 <Avatar name={nm} color={p?.color ?? '#EEE'} size={38} />
                 <div className="grow"><b>{nm}{m.user_id === uid ? ' (you)' : ''}</b>{m.role === 'admin' && <div className="hint" style={{ fontSize: 13 }}>Can invite people</div>}</div>
                 {isAdmin && m.user_id !== uid && (
-                  <button className="link-btn" style={{ color: '#B3261E' }} onClick={() => removeMember(m.user_id, nm)}>Remove</button>
+                  <>
+                    <button className="link-btn" onClick={() => setPinFor({ id: m.user_id, name: nm })}>Reset PIN</button>
+                    <button className="link-btn" style={{ color: '#B3261E' }} onClick={() => removeMember(m.user_id, nm)}>Remove</button>
+                  </>
                 )}
               </div>
             );
@@ -133,11 +137,49 @@ export function Family() {
           </section>
         )}
 
+        <button className="btn btn-white btn-block" onClick={() => setPinFor({ id: uid, name: 'you' })}>Change my PIN</button>
         <a className="btn btn-white btn-block" href="#/install"><Icon name="phone" /> Put Wishbox on your home screen</a>
         <button className="btn btn-white btn-block" onClick={async () => { await supabase.auth.signOut(); go(''); }}><Icon name="out" /> Sign out</button>
         <p className="hint center">Wishbox · made for the {data.family.name.replace(/^the\s+/i, '')}</p>
       </main>
       <Nav active="" />
+      {pinFor && <PinSheet who={pinFor} self={pinFor.id === uid} onClose={() => setPinFor(null)} />}
     </>
+  );
+}
+
+function PinSheet({ who, self, onClose }: { who: { id: string; name: string }; self: boolean; onClose: () => void }) {
+  const { toast } = useStore();
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setErr(null);
+    if (self) {
+      const { error } = await supabase.auth.updateUser({ password: pin });
+      setBusy(false);
+      if (error) { setErr(error.message); return; }
+      toast('PIN changed');
+      onClose();
+      return;
+    }
+    const { data, error } = await supabase.functions.invoke('account', { body: { action: 'reset_pin', userId: who.id, pin } });
+    setBusy(false);
+    if (error || data?.error) { setErr(data?.error ?? 'Could not reset the PIN'); return; }
+    toast(`New PIN set for ${who.name}`);
+    onClose();
+  }
+
+  return (
+    <Sheet onClose={onClose} label="PIN">
+      <h2>{self ? 'Change your PIN' : `New PIN for ${who.name}`}</h2>
+      <p className="hint">{self ? 'Pick 6 numbers you will remember.' : `Pick 6 numbers and tell ${who.name}. They can change it later in their profile.`}</p>
+      <input className="input code-input" inputMode="numeric" pattern="[0-9]*" maxLength={6} autoFocus
+        value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} aria-label="New PIN" />
+      {err && <div className="error" role="alert">{err}</div>}
+      <button className="btn btn-primary btn-block" disabled={busy || pin.length !== 6} onClick={save}>Save PIN</button>
+    </Sheet>
   );
 }

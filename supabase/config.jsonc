@@ -203,7 +203,8 @@
     // Requires enable_refresh_token_rotation = true.
     "refresh_token_reuse_interval": 10,
     // Allow/disallow new user signups to your project. Existing users can still sign in.
-    "enable_signup": true,
+    // Accounts are created only by the "account" function (invite link required to join a family).
+    "enable_signup": false,
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
@@ -228,7 +229,7 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 60,
+      "email_sent": 2,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -270,30 +271,6 @@
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
       "otp_expiry": 3600,
-
-      // Sign-in codes go out through Gmail (secrets set in GitHub, never committed).
-      "smtp": {
-        "enabled": true,
-        "host": "smtp.gmail.com",
-        "port": 587,
-        "user": "env(SMTP_USER)",
-        "pass": "env(SMTP_PASS)",
-        "admin_email": "env(SMTP_USER)",
-        "sender_name": "Wishbox"
-      },
-
-      // Wishbox signs in with a 6-digit code, never a link (iPhone home-screen
-      // apps can't receive links), so both emails just show the code.
-      "template": {
-        "magic_link": {
-          "subject": "Your Wishbox code: {{ .Token }}",
-          "content_path": "./supabase/templates/code.html"
-        },
-        "confirmation": {
-          "subject": "Your Wishbox code: {{ .Token }}",
-          "content_path": "./supabase/templates/code.html"
-        }
-      },
 
       // Uncomment to customize notification email template
       // "notification": {
