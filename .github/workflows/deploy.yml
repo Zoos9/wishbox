@@ -100,8 +100,10 @@ jobs:
           npx --yes $SUPABASE_CLI db query --remote "drop schema if exists wb_test cascade" --yes >/dev/null 2>&1
           echo "$out" | grep -q "ALL GOOD - SURPRISE SHIELD" || { echo "::error::Shield tests failed on the live database"; exit 1; }
       - name: Sign-in email settings
-        if: steps.check.outputs.ready == 'true' && env.SMTP_USER != '' && env.SMTP_PASS != ''
-        run: npx --yes $SUPABASE_CLI config push --yes
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          if [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASS" ]; then node .github/scripts/no-smtp-config.mjs; fi
+          npx --yes $SUPABASE_CLI config push --yes
       - name: Link reader function
         if: steps.check.outputs.ready == 'true'
         run: npx --yes $SUPABASE_CLI functions deploy unfurl --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
