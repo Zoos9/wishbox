@@ -1,0 +1,21 @@
+{
+  "name": "Wishbox",
+  "short_name": "Wishbox",
+  "description": "Private family wish lists. Wish big. Spoil nothing.",
+  "id": "/wishbox/",
+  "start_url": "/wishbox/",
+  "scope": "/wishbox/",
+  "display": "standalone",
+  "background_color": "#F6F3FF",
+  "theme_color": "#5B3FD6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/wishbox/",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
+}

@@ -1,0 +1,143 @@
+import { useState } from 'react';
+import { supabase } from '../supabase';
+import { must, useStore } from '../store';
+import { Avatar, ColorPick, Header, Icon, Nav } from '../components/ui';
+import { back, go } from '../lib';
+
+export function inviteUrl(code: string) {
+  return `${window.location.origin}${import.meta.env.BASE_URL}#/join/${code}`;
+}
+
+export function Family() {
+  const { data, me, session, reload, toast, switchFamily, people } = useStore();
+  const [name, setName] = useState(me?.display_name ?? '');
+  const [color, setColor] = useState(me?.color ?? '#FFC94A');
+  const [birthday, setBirthday] = useState(me?.birthday ?? '');
+  const [busy, setBusy] = useState(false);
+  if (!data || !me) return null;
+  const uid = session!.user.id;
+  const isAdmin = data.members.some((m) => m.user_id === uid && m.role === 'admin');
+  const dirty = name !== me.display_name || color !== me.color || (birthday || null) !== me.birthday;
+  const link = data.inviteCode ? inviteUrl(data.inviteCode) : null;
+
+  async function saveProfile() {
+    setBusy(true);
+    try {
+      must(await supabase.from('profiles').update({ display_name: name.trim(), color, birthday: birthday || null }).eq('id', uid));
+      await reload();
+      toast('Saved');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function shareInvite() {
+    if (!link) return;
+    const text = `Join ${data!.family.name} on Wishbox, our family wish list app:`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Wishbox', text, url: link }); return; } catch { /* cancelled */ }
+    }
+    await navigator.clipboard.writeText(link);
+    toast('Invite link copied');
+  }
+
+  async function newLink() {
+    if (!window.confirm('Make a new invite link? The old one will stop working (people already in stay in).')) return;
+    const { error } = await supabase.rpc('rotate_invite', { p_family: data!.family.id });
+    if (error) toast(error.message);
+    else { await reload(); toast('New link ready'); }
+  }
+
+  async function removeMember(userId: string, who: string) {
+    if (!window.confirm(`Remove ${who} from ${data!.family.name}?`)) return;
+    const { error } = await supabase.from('family_members').delete().eq('family_id', data!.family.id).eq('user_id', userId);
+    if (error) toast(error.message);
+    else { await reload(); toast(`${who} removed`); }
+  }
+
+  const kids = people.filter((p) => p.kind === 'k');
+
+  return (
+    <>
+      <main className="screen">
+        <Header title={data.family.name} sub="You and your family" onBack={() => back()} />
+
+        <section className="card list">
+          <h2 style={{ fontSize: 20 }}>You</h2>
+          <label className="field">
+            <span className="label">Name</span>
+            <input className="input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <div className="field"><span className="label">Colour</span><ColorPick value={color} onChange={setColor} /></div>
+          <label className="field">
+            <span className="label">Birthday</span>
+            <input className="input" type="date" value={birthday ?? ''} onChange={(e) => setBirthday(e.target.value)} />
+          </label>
+          <span className="hint">Signed in as {session!.user.email}</span>
+          {dirty && <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={saveProfile}>Save</button>}
+        </section>
+
+        {isAdmin && link && (
+          <section className="card list">
+            <h2 style={{ fontSize: 20 }}>Invite the family</h2>
+            <p className="hint">Send this link to family. They open it, type their email and the code we send them, and they're in.</p>
+            <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" style={{ fontSize: 13 }} />
+            <div className="row">
+              <button className="btn btn-primary grow" onClick={shareInvite}><Icon name="share" /> Share link</button>
+              <button className="btn btn-white" onClick={async () => { await navigator.clipboard.writeText(link); toast('Copied'); }} aria-label="Copy link"><Icon name="copy" /></button>
+            </div>
+            <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={newLink}>Make a new link (stops the old one)</button>
+          </section>
+        )}
+
+        <section className="card">
+          <div className="section-head" style={{ marginBottom: 6 }}><h2 style={{ fontSize: 20 }}>Grown-ups</h2><span>{data.members.length}</span></div>
+          {data.members.map((m) => {
+            const p = data.profiles[m.user_id];
+            const nm = p?.display_name || 'New member';
+            return (
+              <div key={m.user_id} className="member-row">
+                <Avatar name={nm} color={p?.color ?? '#EEE'} size={38} />
+                <div className="grow"><b>{nm}{m.user_id === uid ? ' (you)' : ''}</b>{m.role === 'admin' && <div className="hint" style={{ fontSize: 13 }}>Can invite people</div>}</div>
+                {isAdmin && m.user_id !== uid && (
+                  <button className="link-btn" style={{ color: '#B3261E' }} onClick={() => removeMember(m.user_id, nm)}>Remove</button>
+                )}
+              </div>
+            );
+          })}
+        </section>
+
+        <section className="card">
+          <div className="section-head" style={{ marginBottom: 6 }}><h2 style={{ fontSize: 20 }}>Kids</h2><span>{kids.length}</span></div>
+          {kids.map((k) => (
+            <a key={k.key} href={`#/k/${k.id}`} className="member-row" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <Avatar name={k.name} color={k.color} size={38} />
+              <div className="grow"><b>{k.name}</b>{k.managed && <div className="hint" style={{ fontSize: 13 }}>You manage this list</div>}</div>
+              <Icon name="back" style={{ transform: 'rotate(180deg)' }} />
+            </a>
+          ))}
+          <p className="hint" style={{ margin: '6px 0 10px' }}>Kids without a phone get a list that their parents run. Parents can see what's claimed so nobody doubles up.</p>
+          <button className="btn btn-soft btn-block" onClick={() => go('kid/new')}><Icon name="plus" /> Add a kid</button>
+        </section>
+
+        {data.families.length > 1 && (
+          <section className="card list">
+            <h2 style={{ fontSize: 20 }}>Your families</h2>
+            <div className="seg">
+              {data.families.map((f) => (
+                <button key={f.id} type="button" aria-pressed={f.id === data.family.id} onClick={() => { switchFamily(f.id); go(''); }}>{f.name}</button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <a className="btn btn-white btn-block" href="#/install"><Icon name="phone" /> Put Wishbox on your home screen</a>
+        <button className="btn btn-white btn-block" onClick={async () => { await supabase.auth.signOut(); go(''); }}><Icon name="out" /> Sign out</button>
+        <p className="hint center">Wishbox · made for the {data.family.name.replace(/^the\s+/i, '')}</p>
+      </main>
+      <Nav active="" />
+    </>
+  );
+}

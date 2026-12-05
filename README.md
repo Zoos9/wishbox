@@ -1,0 +1,49 @@
+# Wishbox
+
+Private family wish lists. Wish big. Spoil nothing.
+
+Everyone in the family keeps a list. Everyone else can quietly claim gifts
+("Planned" / "Bought") so nobody doubles up, and the list owner never sees
+any of it. Kids get parent-managed lists. Group gifts let one person organize
+and others chip in (no payments in the app).
+
+**App:** https://zoos9.github.io/wishbox/
+
+## How it's built
+
+- `src/`: React + Vite PWA, hosted on GitHub Pages, installable on iPhone and Android.
+- `supabase/migrations/`: the database and its row-level security rules.
+  The "surprise shield" lives in `can_see_claims_as()`: claims and group gifts
+  are hidden by the server from the person the wish is for.
+- `supabase/tests/surprise_shield_test.sql`: 43 checks where family members try
+  to peek and must fail. Runs on every push (see `.github/workflows/deploy.yml`),
+  and again against the live database after each deploy, always rolled back.
+- `supabase/functions/unfurl/`: reads a product link for its name, photo and price.
+  Stores that block it fall back to typing the details in.
+- Sign-in is email + 6-digit code (no passwords, no magic links, because iPhone
+  home-screen apps keep their own login).
+
+## Setup secrets (GitHub → Settings → Secrets → Actions)
+
+| Secret | What |
+| --- | --- |
+| `SUPABASE_ACCESS_TOKEN` | Supabase personal access token |
+| `SUPABASE_DB_PASSWORD` | Database password of the `wishbox` project |
+| `SMTP_USER` / `SMTP_PASS` | Gmail address + Gmail app password that send the sign-in codes |
+
+Pages source must be set to **GitHub Actions**.
+
+## Local development
+
+```sh
+npm install
+npm run dev        # http://localhost:5173/wishbox/
+```
+
+Run the shield tests on a local Postgres:
+
+```sh
+psql -f supabase/tests/local_stub.sql
+for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+psql -v ON_ERROR_STOP=1 -f supabase/tests/surprise_shield_test.sql
+```

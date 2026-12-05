@@ -1,0 +1,234 @@
+import type { CSSProperties, ReactNode } from 'react';
+import { go } from '../lib';
+import { initial } from '../lib';
+
+// ---------- Boxy, the mascot ----------
+
+export type BoxyMood = 'happy' | 'shy' | 'peek' | 'wow' | 'sleep';
+
+export function Boxy({ size = 120, mood = 'happy', bounce = false, label }: {
+  size?: number; mood?: BoxyMood; bounce?: boolean; label?: string;
+}) {
+  const eyes = (() => {
+    switch (mood) {
+      case 'shy':
+        // paws over the eyes
+        return (
+          <g>
+            <rect x="30" y="66" width="24" height="14" rx="7" fill="#FF8A78" stroke="#1E1838" strokeWidth="3" />
+            <rect x="66" y="66" width="24" height="14" rx="7" fill="#FF8A78" stroke="#1E1838" strokeWidth="3" />
+          </g>
+        );
+      case 'wow':
+        return (
+          <g>
+            <circle cx="42" cy="72" r="6" fill="#1E1838" /><circle cx="44" cy="70" r="2" fill="#fff" />
+            <circle cx="78" cy="72" r="6" fill="#1E1838" /><circle cx="80" cy="70" r="2" fill="#fff" />
+          </g>
+        );
+      case 'sleep':
+        return (
+          <g fill="none" stroke="#1E1838" strokeWidth="3" strokeLinecap="round">
+            <path d="M37 74 Q42 78 47 74" /><path d="M73 74 Q78 78 83 74" />
+          </g>
+        );
+      case 'peek':
+        return (
+          <g>
+            <circle cx="46" cy="72" r="4.5" fill="#1E1838" />
+            <circle cx="82" cy="72" r="4.5" fill="#1E1838" />
+          </g>
+        );
+      default:
+        return (
+          <g>
+            <circle cx="42" cy="74" r="4.5" fill="#1E1838" />
+            <circle cx="78" cy="74" r="4.5" fill="#1E1838" />
+          </g>
+        );
+    }
+  })();
+  const mouth = mood === 'wow'
+    ? <ellipse cx="60" cy="90" rx="5" ry="6" fill="#1E1838" />
+    : mood === 'shy'
+      ? <path d="M52 90 Q60 95 68 90" fill="none" stroke="#1E1838" strokeWidth="3" strokeLinecap="round" />
+      : <path d="M52 87 Q60 95 68 87" fill="none" stroke="#1E1838" strokeWidth="3" strokeLinecap="round" />;
+  return (
+    <svg
+      className={'boxy' + (bounce ? ' boxy-bounce' : '') + (mood === 'peek' ? ' boxy-peek' : '')}
+      width={size} height={size} viewBox="0 0 120 120"
+      role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}
+    >
+      <g className="boxy-lid">
+        <path d="M60 30 C44 10 30 22 44 30 Z" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M60 30 C76 10 90 22 76 30 Z" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" strokeLinejoin="round" />
+        <rect x="16" y="30" width="88" height="22" rx="10" fill="#FF8A78" stroke="#1E1838" strokeWidth="3" />
+      </g>
+      <rect x="22" y="48" width="76" height="58" rx="14" fill="#FF6B57" stroke="#1E1838" strokeWidth="3" />
+      <rect x="54" y="48" width="12" height="58" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" />
+      <rect x="54" y="30" width="12" height="22" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" className="boxy-lid" />
+      {eyes}
+      {mouth}
+      {mood !== 'shy' && <><circle cx="32" cy="84" r="4" fill="#FFB3A8" /><circle cx="88" cy="84" r="4" fill="#FFB3A8" /></>}
+    </svg>
+  );
+}
+
+// ---------- icons (stroke) ----------
+
+const paths: Record<string, ReactNode> = {
+  family: <><circle cx="9" cy="8" r="3.5" /><circle cx="17" cy="9.5" r="2.5" /><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6" /><path d="M15 15.5c3 0 6 1.5 6 4.5" /></>,
+  heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  bag: <><path d="M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
+  calendar: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
+  back: <path d="M15 5l-7 7 7 7" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  eyeOff: <><path d="M3 3l18 18" /><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 5 10 7-.5 1-1.6 2.6-3.2 4M6.2 6.2C4 7.7 2.6 10 2 12c1 2 5 7 10 7 1.7 0 3.2-.5 4.6-1.3" /></>,
+  eye: <><path d="M2 12c1-2 5-7 10-7s9 5 10 7c-1 2-5 7-10 7S3 14 2 12z" /><circle cx="12" cy="12" r="3" /></>,
+  gift: <><rect x="4" y="8" width="16" height="12" rx="2" /><path d="M3 8h18M12 8v12M12 8c-2-4-6-3-4-1M12 8c2-4 6-3 4-1" /></>,
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  edit: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></>,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" /></>,
+  share: <><path d="M12 15V3M8 7l4-4 4 4" /><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" /></>,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6" /><path d="M17 11v6M14 14h6" /></>,
+  ribbon: <><path d="M12 8c-2-4-6-3-4-1M12 8c2-4 6-3 4-1" /><path d="M12 8v13" /><path d="M4 12h16" /></>,
+  phone: <><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M11 18h2" /></>,
+  out: <><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 16l-4-4 4-4M6 12h10" /></>,
+  sparkle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />,
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+};
+
+export function Icon({ name, size = 22, stroke = 2, fill, style }: {
+  name: keyof typeof paths | string; size?: number; stroke?: number; fill?: string; style?: CSSProperties;
+}) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ?? 'none'} stroke="currentColor"
+      strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={style}>
+      {paths[name]}
+    </svg>
+  );
+}
+
+// ---------- small pieces ----------
+
+export function Avatar({ name, color, size = 42 }: { name: string; color: string; size?: number }) {
+  return (
+    <span className="avatar" style={{ width: size, height: size, background: color, fontSize: size * 0.45 }}>
+      {initial(name)}
+    </span>
+  );
+}
+
+export function Hearts({ n, onChange, size = 14 }: { n: number; onChange?: (n: number) => void; size?: number }) {
+  if (onChange) {
+    return (
+      <span className="hearts-edit" role="radiogroup" aria-label="How much you want it">
+        {[1, 2, 3].map((i) => (
+          <button key={i} type="button" role="radio" aria-checked={n === i}
+            aria-label={['A little', 'A lot', 'More than anything'][i - 1]} onClick={() => onChange(i)}>
+            <Icon name="heart" size={30} stroke={2.2} fill={i <= n ? 'currentColor' : 'none'} />
+          </button>
+        ))}
+      </span>
+    );
+  }
+  return (
+    <span className="hearts" aria-label={`${n} of 3 hearts`}>
+      {[1, 2, 3].map((i) => <Icon key={i} name="heart" size={size} stroke={2.4} fill={i <= n ? 'currentColor' : 'none'} />)}
+    </span>
+  );
+}
+
+export function Chip({ tone, children }: { tone: 'open' | 'planned' | 'bought' | 'partial' | 'gone'; children: ReactNode }) {
+  return <span className={'chip chip-' + tone}>{children}</span>;
+}
+
+export function Thumb({ src, tint, size = 72 }: { src: string | null; tint: string; size?: number }) {
+  return (
+    <div className="thumb" style={{ width: size, height: size, background: tint }}>
+      {src
+        ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+        : <Icon name="gift" size={size * 0.42} stroke={1.8} />}
+    </div>
+  );
+}
+
+export function Header({ title, sub, onBack, right, bg }: {
+  title: ReactNode; sub?: ReactNode; onBack?: () => void; right?: ReactNode; bg?: string;
+}) {
+  return (
+    <header className="top" style={bg ? { background: bg } : undefined}>
+      {onBack && (
+        <button type="button" className="icon-btn" aria-label="Back" onClick={onBack}>
+          <Icon name="back" stroke={2.4} />
+        </button>
+      )}
+      <div className="top-text">
+        <h1>{title}</h1>
+        {sub && <span className="top-sub">{sub}</span>}
+      </div>
+      {right}
+    </header>
+  );
+}
+
+export function Sheet({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
+  return (
+    <div className="sheet-wrap" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" aria-hidden="true" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Empty({ mood = 'happy', title, children }: { mood?: BoxyMood; title: string; children?: ReactNode }) {
+  return (
+    <div className="empty">
+      <Boxy size={110} mood={mood} bounce />
+      <h2>{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+export function Nav({ active }: { active: 'home' | 'me' | 'shopping' | 'events' | '' }) {
+  const tab = (key: typeof active, href: string, icon: string, label: string) => (
+    <a href={'#/' + href} className={'nav-tab' + (active === key ? ' on' : '')} aria-current={active === key ? 'page' : undefined}>
+      <Icon name={icon} size={24} />{label}
+    </a>
+  );
+  return (
+    <nav className="nav" aria-label="Main">
+      {tab('home', '', 'family', 'Family')}
+      {tab('me', 'me', 'heart', 'My list')}
+      <button type="button" className="nav-add" aria-label="Add a wish" onClick={() => go('add')}>
+        <Icon name="plus" size={28} stroke={3} />
+      </button>
+      {tab('shopping', 'shopping', 'bag', 'Shopping')}
+      {tab('events', 'events', 'calendar', 'Events')}
+    </nav>
+  );
+}
+
+export function Spinner() {
+  return <div className="spinner" role="status" aria-label="Loading"><Boxy size={72} mood="peek" bounce /></div>;
+}
+
+export const SWATCHES = ['#FFC94A', '#FFB3A8', '#D5F5EA', '#EDE8FF', '#FFF1C9', '#BDE3FF', '#FFD6EC', '#E3F5B8'];
+
+export function ColorPick({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="swatches" role="radiogroup" aria-label="Colour">
+      {SWATCHES.map((c) => (
+        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={c}
+          className={'swatch' + (value === c ? ' on' : '')} style={{ background: c }} onClick={() => onChange(c)} />
+      ))}
+    </div>
+  );
+}

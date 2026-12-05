@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { supabase } from '../supabase';
+import { must, useStore } from '../store';
+import { Boxy, Chip, Icon, Sheet } from '../components/ui';
+import { ClaimStatus, tintFor } from '../components/ItemCard';
+import { go, itemState, money } from '../lib';
+import type { Item } from '../types';
+
+export function confetti() {
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  const colors = ['#5B3FD6', '#FF6B57', '#FFC94A', '#0E6B52', '#FFB3A8'];
+  for (let i = 0; i < 36; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.background = colors[i % colors.length];
+    p.style.animationDelay = Math.random() * 0.4 + 's';
+    p.style.transform = `rotate(${Math.random() * 180}deg)`;
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 2200);
+}
+
+export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: () => void; canEdit: boolean }) {
+  const { data, session, personFor, reload, toast, nameOf } = useStore();
+  const uid = session!.user.id;
+  const st = data ? itemState(data, item, uid) : null;
+  const [status, setStatus] = useState<'planned' | 'bought'>(st?.mine?.status ?? 'planned');
+  const remaining = st ? item.quantity - st.claimedQty + (st.mine?.quantity ?? 0) : 1;
+  const [qty, setQty] = useState(st?.mine?.quantity ?? 1);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!data || !st) return null;
+  const person = personFor(item);
+  const name = person?.name ?? 'them';
+  const shielded = person?.shielded;
+
+  async function run(fn: () => Promise<void>, msg: string, party = false) {
+    setBusy(true);
+    setErr(null);
+    try {
+      await fn();
+      await reload();
+      toast(msg);
+      if (party) confetti();
+      onClose();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const claim = () => run(async () => {
+    if (st.mine) must(await supabase.from('claims').update({ status, quantity: qty }).eq('id', st.mine.id));
+    else must(await supabase.from('claims').insert({ item_id: item.id, status, quantity: qty }));
+  }, st.mine ? 'Updated' : `Claimed! ${name} won't know.`, !st.mine);
+
+  const unclaim = () => run(async () => {
+    must(await supabase.from('claims').delete().eq('id', st.mine!.id));
+  }, 'Unclaimed. It is up for grabs again.');
+
+  const startGroup = () => run(async () => {
+    const g = must(await supabase.from('gift_groups').insert({ item_id: item.id, target_amount: item.price }).select().single()) as { id: string };
+    must(await supabase.from('gift_group_members').insert({ group_id: g.id, user_id: uid, status: 'in' }));
+    setTimeout(() => go('group/' + item.id), 50);
+  }, 'Group gift started');
+
+  const meta = [person ? `For ${name}` : null, item.store, item.price != null ? money(item.price) : null].filter(Boolean).join(' · ');
+  const takenByOthers = st.full && !st.mine && !(st.group);
+
+  return (
+    <Sheet onClose={onClose} label={item.title}>
+      <div className="big-img" style={{ background: item.image_url ? 'var(--white)' : tintFor(item.id) }}>
+        {item.image_url ? <img src={item.image_url} alt="" referrerPolicy="no-referrer" /> : <Boxy size={110} mood="wow" />}
+      </div>
+      <div className="list" style={{ gap: 6 }}>
+        <span className="label">{meta}</span>
+        <h2 style={{ fontSize: 24 }}>{item.title}</h2>
+        {item.quantity > 1 && <span className="hint">Wants {item.quantity}</span>}
+        {item.note && <p className="hint" style={{ fontStyle: 'italic' }}>{possessiveName(name)} note: "{item.note}"</p>}
+      </div>
+      {item.url && (
+        <a className="btn btn-white btn-block" href={item.url} target="_blank" rel="noopener noreferrer">
+          <Icon name="link" /> Open in {item.store || 'store'}
+        </a>
+      )}
+      {canEdit && (
+        <button className="btn btn-soft btn-block" onClick={() => { onClose(); go('edit/' + item.id); }}>
+          <Icon name="edit" /> Edit this wish
+        </button>
+      )}
+
+      {shielded ? null : item.deleted_at ? (
+        <div className="card list">
+          <Chip tone="gone">Removed from the list</Chip>
+          <p className="hint">{name} took this off the list. {st.mine ? "They don't know you have it, so it's still a gift if you keep it." : ''}</p>
+          {st.mine && <button className="btn btn-danger btn-block" disabled={busy} onClick={unclaim}>I'll return it (unclaim)</button>}
+        </div>
+      ) : st.group ? (
+        <div className="card list">
+          <ClaimStatus item={item} />
+          <p className="hint">This is a group gift. {st.group.organizer_id === uid ? "You're organizing it." : `${nameOf(st.group.organizer_id)} is organizing it.`}</p>
+          <button className="btn btn-primary btn-block" onClick={() => { onClose(); go('group/' + item.id); }}>
+            <Icon name="users" /> Open the group gift
+          </button>
+        </div>
+      ) : takenByOthers ? (
+        <div className="card list">
+          <ClaimStatus item={item} />
+          <p className="hint">Someone's already on it, so nobody doubles up. Pick another wish!</p>
+        </div>
+      ) : (
+        <>
+          <span className="label">{st.mine ? 'Your claim' : 'Claim it quietly'}</span>
+          {st.claims.length > 0 && !st.mine && <ClaimStatus item={item} />}
+          <div className="list" role="radiogroup" aria-label="Status">
+            <button type="button" className="option" role="radio" aria-checked={status === 'planned'} onClick={() => setStatus('planned')}>
+              <span className="radio" />
+              <span><b>Planned</b><small>I'm going to get it.</small></span>
+            </button>
+            <button type="button" className="option" role="radio" aria-checked={status === 'bought'} onClick={() => setStatus('bought')}>
+              <span className="radio" />
+              <span><b>Bought</b><small>I already have it. Marks it done for every other giver.</small></span>
+            </button>
+          </div>
+          {item.quantity > 1 && (
+            <div className="kv">
+              <span style={{ fontWeight: 800 }}>How many are you getting?</span>
+              <span className="stepper">
+                <button type="button" aria-label="Fewer" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
+                <span>{qty}</span>
+                <button type="button" aria-label="More" onClick={() => setQty(Math.min(remaining, qty + 1))}>+</button>
+              </span>
+            </div>
+          )}
+          {err && <div className="error" role="alert">{err}</div>}
+          <button className="btn btn-primary btn-block" disabled={busy} onClick={claim}>
+            {st.mine ? 'Save' : `Claim it · ${name} won't know`}
+          </button>
+          {st.mine && (
+            <div className="row">
+              <button className="btn btn-white grow" disabled={busy}
+                onClick={() => run(async () => { must(await supabase.from('claims').update({ wrapped: !st.mine!.wrapped }).eq('id', st.mine!.id)); }, st.mine!.wrapped ? 'Marked not wrapped' : 'Wrapped!')}>
+                <Icon name="ribbon" /> {st.mine.wrapped ? 'Unwrap' : 'Mark wrapped'}
+              </button>
+              <button className="btn btn-danger grow" disabled={busy} onClick={unclaim}>Unclaim</button>
+            </div>
+          )}
+          {!st.mine && st.claims.length === 0 && item.quantity === 1 && (
+            <button className="btn btn-white btn-block" disabled={busy} onClick={startGroup}>
+              <Icon name="users" /> Make it a group gift <span className="muted" style={{ fontWeight: 700 }}>· you organize, family chips in</span>
+            </button>
+          )}
+        </>
+      )}
+      {shielded && <p className="hint center">This wish is on your own list, so Boxy keeps the claims secret.</p>}
+    </Sheet>
+  );
+}
+
+function possessiveName(n: string) {
+  return n === 'them' ? 'Their' : n.endsWith('s') ? n + "'" : n + "'s";
+}
