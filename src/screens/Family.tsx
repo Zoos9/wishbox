@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, Sheet } from '../components/ui';
+import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, Sheet, useConfirm } from '../components/ui';
 import { back, go } from '../lib';
+import { copySigninPass } from '../pass';
 
 export function inviteUrl(code: string) {
   return `${window.location.origin}${import.meta.env.BASE_URL}#/join/${code}`;
@@ -10,6 +11,8 @@ export function inviteUrl(code: string) {
 
 export function Family() {
   const { data, me, session, reload, toast, switchFamily, people } = useStore();
+  const [confirmEl, confirm] = useConfirm();
+  const [memberFor, setMemberFor] = useState<{ id: string; name: string } | null>(null);
   const [name, setName] = useState(me?.display_name ?? '');
   const [color, setColor] = useState(me?.color ?? '#FFC94A');
   const [birthday, setBirthday] = useState(me?.birthday ?? '');
@@ -46,14 +49,14 @@ export function Family() {
   }
 
   async function newLink() {
-    if (!window.confirm('Make a new invite link? The old one will stop working (people already in stay in).')) return;
+    if (!(await confirm({ title: 'Make a new invite link?', body: 'The old link stops working. People already in the family stay in.', yes: 'Make a new link' }))) return;
     const { error } = await supabase.rpc('rotate_invite', { p_family: data!.family.id });
     if (error) toast(error.message);
     else { await reload(); toast('New link ready'); }
   }
 
   async function removeMember(userId: string, who: string) {
-    if (!window.confirm(`Remove ${who} from ${data!.family.name}?`)) return;
+    if (!(await confirm({ title: `Remove ${who} from ${data!.family.name}?`, body: `${who} won't see the family's lists any more.`, yes: `Remove ${who}`, danger: true }))) return;
     const { error } = await supabase.from('family_members').delete().eq('family_id', data!.family.id).eq('user_id', userId);
     if (error) toast(error.message);
     else { await reload(); toast(`${who} removed`); }
@@ -64,7 +67,20 @@ export function Family() {
   return (
     <>
       <main className="screen">
-        <Header title={data.family.name} sub="You and your family" onBack={() => back()} />
+        <Header title="Me & family" sub={data.family.name} onBack={() => back()} />
+        {isAdmin && link && (
+          <section className="card list">
+            <h2 style={{ fontSize: 20 }}>Invite the family</h2>
+            <p className="hint">Send this link to family. They open it, pick a username and a 6-digit PIN, and they're in. No email needed.</p>
+            <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" style={{ fontSize: 14 }} />
+            <div className="row">
+              <button className="btn btn-primary grow" onClick={shareInvite}><Icon name="share" /> Share link</button>
+              <button className="btn btn-white" onClick={async () => { await navigator.clipboard.writeText(link); toast('Copied'); }} aria-label="Copy link"><Icon name="copy" /></button>
+            </div>
+            <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={newLink}>Make a new link (stops the old one)</button>
+          </section>
+        )}
+
 
         <section className="card list">
           <h2 style={{ fontSize: 20 }}>You</h2>
@@ -77,7 +93,7 @@ export function Family() {
             <span className="label">Birthday</span>
             <BirthdayPicker value={birthday ?? ''} onChange={setBirthday} />
           </div>
-          <span className="hint">Your username: <b>{me.username ?? session!.user.email}</b></span>
+          <span className="hint">Your username: <b>{me.username ?? session!.user.email}</b> · <button type="button" className="link-btn inline" onClick={() => setPinFor({ id: uid, name: 'you' })}>Change my PIN</button></span>
           {dirty && <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={saveProfile}>Save</button>}
         </section>
 
@@ -98,19 +114,6 @@ export function Family() {
           </section>
         )}
 
-        {isAdmin && link && (
-          <section className="card list">
-            <h2 style={{ fontSize: 20 }}>Invite the family</h2>
-            <p className="hint">Send this link to family. They open it, pick a username and a 6-digit PIN, and they're in. No email needed.</p>
-            <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" style={{ fontSize: 13 }} />
-            <div className="row">
-              <button className="btn btn-primary grow" onClick={shareInvite}><Icon name="share" /> Share link</button>
-              <button className="btn btn-white" onClick={async () => { await navigator.clipboard.writeText(link); toast('Copied'); }} aria-label="Copy link"><Icon name="copy" /></button>
-            </div>
-            <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={newLink}>Make a new link (stops the old one)</button>
-          </section>
-        )}
-
         <section className="card">
           <div className="section-head" style={{ marginBottom: 6 }}><h2 style={{ fontSize: 20 }}>Grown-ups</h2><span>{data.members.length}</span></div>
           {data.members.map((m) => {
@@ -119,12 +122,9 @@ export function Family() {
             return (
               <div key={m.user_id} className="member-row">
                 <Avatar name={nm} color={p?.color ?? '#EEE'} size={38} />
-                <div className="grow"><b>{nm}{m.user_id === uid ? ' (you)' : ''}</b>{m.role === 'admin' && <div className="hint" style={{ fontSize: 13 }}>Can invite people</div>}</div>
+                <div className="grow"><b>{nm}{m.user_id === uid ? ' (you)' : ''}</b>{m.role === 'admin' && <div className="hint" style={{ fontSize: 14 }}>Can invite people</div>}</div>
                 {isAdmin && m.user_id !== uid && (
-                  <>
-                    <button className="link-btn" onClick={() => setPinFor({ id: m.user_id, name: nm })}>Reset PIN</button>
-                    <button className="link-btn" style={{ color: '#B3261E' }} onClick={() => removeMember(m.user_id, nm)}>Remove</button>
-                  </>
+                  <button className="btn btn-small btn-white" onClick={() => setMemberFor({ id: m.user_id, name: nm })}>Manage</button>
                 )}
               </div>
             );
@@ -136,7 +136,7 @@ export function Family() {
           {kids.map((k) => (
             <a key={k.key} href={`#/k/${k.id}`} className="member-row" style={{ textDecoration: 'none', color: 'inherit' }}>
               <Avatar name={k.name} color={k.color} size={38} />
-              <div className="grow"><b>{k.name}</b>{k.managed && <div className="hint" style={{ fontSize: 13 }}>You manage this list</div>}</div>
+              <div className="grow"><b>{k.name}</b>{k.managed && <div className="hint" style={{ fontSize: 14 }}>You manage this list</div>}</div>
               <Icon name="back" style={{ transform: 'rotate(180deg)' }} />
             </a>
           ))}
@@ -156,12 +156,21 @@ export function Family() {
         )}
 
         <button className="btn btn-white btn-block" onClick={() => setPinFor({ id: uid, name: 'you' })}>Change my PIN</button>
-        <a className="btn btn-white btn-block" href="#/install"><Icon name="phone" /> Put Wishbox on your home screen</a>
+        <a className="btn btn-white btn-block" href="#/install" onClick={() => copySigninPass()}><Icon name="phone" /> Put Wishbox on your home screen</a>
         <button className="btn btn-white btn-block" onClick={async () => { await supabase.auth.signOut(); go(''); }}><Icon name="out" /> Sign out</button>
         <p className="hint center">Wishbox · made for the {data.family.name.replace(/^the\s+/i, '')}</p>
       </main>
       <Nav active="" />
       {pinFor && <PinSheet who={pinFor} self={pinFor.id === uid} onClose={() => setPinFor(null)} />}
+      {memberFor && (
+        <Sheet onClose={() => setMemberFor(null)} label={memberFor.name}>
+          <h2>{memberFor.name}</h2>
+          <button className="btn btn-white btn-block" onClick={() => { setPinFor(memberFor); setMemberFor(null); }}>Set a new PIN for {memberFor.name}</button>
+          <p className="hint">Forgot their PIN? Set a new one and tell them.</p>
+          <button className="btn btn-danger btn-block" onClick={() => { const m = memberFor; setMemberFor(null); removeMember(m.id, m.name); }}>Remove from the family</button>
+        </Sheet>
+      )}
+      {confirmEl}
     </>
   );
 }

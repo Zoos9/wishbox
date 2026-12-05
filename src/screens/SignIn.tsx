@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase';
-import { Boxy } from '../components/ui';
+import { Boxy, Icon } from '../components/ui';
+import { isStandalone, signInWithPass } from '../pass';
+import { StringLights } from '../components/Festive';
+import { appTheme } from '../theme';
 
 const PENDING_INVITE = 'wishbox-pending-invite';
 const LAST_USER = 'wishbox-username';
@@ -19,13 +22,23 @@ export function suggestUsername(name: string): string {
   return name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 20);
 }
 
-function PinInput({ value, onChange, label, autoFocus }: { value: string; onChange: (v: string) => void; label: string; autoFocus?: boolean }) {
+function PinInput({ value, onChange, label, autoFocus, isNew, note }: {
+  value: string; onChange: (v: string) => void; label: string; autoFocus?: boolean; isNew?: boolean; note?: React.ReactNode;
+}) {
+  const [show, setShow] = useState(false);
   return (
     <label className="field">
       <span className="label">{label}</span>
-      <input className="input code-input" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6}
-        autoComplete="current-password" autoFocus={autoFocus} required
-        value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+      <span className="pin-wrap">
+        <input className="input code-input" type={show ? 'text' : 'password'} inputMode="numeric" pattern="[0-9]*" maxLength={6}
+          autoComplete={isNew ? 'new-password' : 'current-password'} autoFocus={autoFocus} required
+          value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+        <button type="button" className="pin-eye" aria-label={show ? 'Hide PIN' : 'Show PIN'} aria-pressed={show}
+          onClick={(e) => { e.preventDefault(); setShow(!show); }}>
+          <Icon name={show ? 'eyeOff' : 'eye'} size={22} />
+        </button>
+      </span>
+      {note}
     </label>
   );
 }
@@ -34,6 +47,19 @@ export function SignIn({ inviteCode, kidCode }: { inviteCode: string | null; kid
   const [invite, setInvite] = useState<{ family_name: string; inviter_name: string } | null>(null);
   const [kid, setKid] = useState<{ kid_name: string; family_name: string } | null>(null);
   const [mode, setMode] = useState<'join' | 'signin'>(inviteCode || kidCode ? 'join' : 'signin');
+  // Freshly installed home-screen app: offer the one-tap hand-off from Safari.
+  const [handoff, setHandoff] = useState(() => isStandalone() && !inviteCode && !kidCode && !localStorage.getItem(LAST_USER));
+  const [handoffBusy, setHandoffBusy] = useState(false);
+  const [handoffMsg, setHandoffMsg] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<string | null>(null);
+
+  async function continueFromSafari() {
+    setHandoffBusy(true);
+    const r = await signInWithPass();
+    setHandoffBusy(false);
+    if (r.username) { localStorage.setItem(LAST_USER, r.username); setPrefill(r.username); }
+    if (!r.ok) { setHandoffMsg(r.message ?? null); setHandoff(false); setMode('signin'); }
+  }
 
   useEffect(() => {
     if (inviteCode) {
@@ -50,15 +76,29 @@ export function SignIn({ inviteCode, kidCode }: { inviteCode: string | null; kid
     }
   }, [inviteCode, kidCode]);
 
+  const xmas = appTheme() === 'christmas';
   return (
     <main className="screen no-nav">
-      <div className="welcome">
-        <Boxy size={120} mood="happy" bounce label="Boxy, the Wishbox mascot" />
+      <div className={'welcome' + (xmas ? ' welcome-xmas' : '')}>
+        {xmas && <StringLights />}
+        <Boxy size={120} mood="happy" bounce label="Boxy, the Wishbox mascot" outfit={xmas ? 'santa' : 'none'} />
         <span className="brand">wishbox</span>
         <p>Wish big. Spoil nothing.</p>
       </div>
 
-      {mode === 'join' && (invite || kid) && (
+      {handoff && (
+        <div className="card list center" style={{ gap: 12 }}>
+          <h2 style={{ fontSize: 24 }}>Welcome to the app!</h2>
+          <p className="hint">Just put Wishbox on your home screen? Tap Continue, then tap <b>Paste</b> when your iPhone asks. That signs you in.</p>
+          <button className="btn btn-primary btn-block btn-big" disabled={handoffBusy} onClick={continueFromSafari}>
+            {handoffBusy ? 'Signing you in…' : 'Continue'}
+          </button>
+          <button type="button" className="link-btn" onClick={() => setHandoff(false)}>Sign in with my username and PIN instead</button>
+        </div>
+      )}
+      {handoffMsg && <div className="error" role="alert">{handoffMsg}</div>}
+
+      {!handoff && mode === 'join' && (invite || kid) && (
         <div className="card">
           <h2 style={{ fontSize: 22 }}>{kid ? `Hi ${kid.kid_name}!` : `You're invited to ${invite!.family_name}`}</h2>
           <p className="hint" style={{ marginTop: 6 }}>
@@ -69,19 +109,21 @@ export function SignIn({ inviteCode, kidCode }: { inviteCode: string | null; kid
         </div>
       )}
 
-      {mode === 'join'
+      {!handoff && (mode === 'join'
         ? <JoinForm inviteCode={inviteCode} kidCode={kidCode} kidName={kid?.kid_name} />
-        : <SignInForm />}
+        : <SignInForm key={prefill ?? ''} prefill={prefill} />)}
 
-      <button type="button" className="link-btn" onClick={() => setMode(mode === 'join' ? 'signin' : 'join')}>
-        {mode === 'join' ? 'Already have a username? Sign in' : inviteCode || kidCode ? 'New here? Make your login' : 'Starting a new family? Make a login'}
-      </button>
+      {!handoff && (
+        <button type="button" className="link-btn" onClick={() => setMode(mode === 'join' ? 'signin' : 'join')}>
+          {mode === 'join' ? 'Already have a username? Sign in' : inviteCode || kidCode ? 'New here? Make your login' : 'Starting a new family? Make a login'}
+        </button>
+      )}
     </main>
   );
 }
 
-function SignInForm() {
-  const [username, setUsername] = useState(() => localStorage.getItem(LAST_USER) || '');
+function SignInForm({ prefill }: { prefill?: string | null }) {
+  const [username, setUsername] = useState(() => prefill || localStorage.getItem(LAST_USER) || '');
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -107,9 +149,9 @@ function SignInForm() {
       <label className="field">
         <span className="label">Username</span>
         <input className="input" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" required
-          value={username} onChange={(e) => setUsername(e.target.value)} placeholder="grandmajo" />
+          value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. grandmajo" />
       </label>
-      <PinInput label="6-digit PIN" value={pin} onChange={setPin} />
+      <PinInput label="6-digit PIN" value={pin} onChange={setPin} autoFocus={!!username} />
       {err && <div className="error" role="alert">{err}</div>}
       <button className="btn btn-primary btn-block" disabled={busy || !username.trim() || pin.length !== 6}>
         {busy ? 'Signing in…' : 'Sign in'}
@@ -131,9 +173,17 @@ function JoinForm({ inviteCode, kidCode, kidName }: { inviteCode: string | null;
   useEffect(() => { if (kidName && !name) setName(kidName); }, [kidName]);
   useEffect(() => { if (!touchedUser) setUsername(suggestUsername(name)); }, [name, touchedUser]);
 
+  const missing = [
+    !name.trim() && 'your name',
+    username.length < 3 && 'a username (3 or more letters)',
+    pin.length !== 6 && 'a 6-digit PIN',
+    pin.length === 6 && pin2.length !== 6 && 'the PIN a second time',
+  ].filter(Boolean) as string[];
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
+    if (missing.length) { setErr('Almost there! Still need ' + missing.join(', ') + '.'); return; }
     if (pin !== pin2) { setErr("The two PINs don't match."); return; }
     if (/^(\d)\1{5}$/.test(pin) || pin === '123456' || pin === '654321') { setErr('Pick a PIN that is a bit harder to guess.'); return; }
     setBusy(true);
@@ -160,19 +210,25 @@ function JoinForm({ inviteCode, kidCode, kidName }: { inviteCode: string | null;
     <form onSubmit={submit} className="list">
       <label className="field">
         <span className="label">Your name</span>
-        <input className="input" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Grandma Jo" />
+        <input className="input" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Grandma Jo" autoComplete="name" />
       </label>
       <label className="field">
         <span className="label">Pick a username</span>
         <input className="input" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" required
           minLength={3} maxLength={20} value={username}
-          onChange={(e) => { setTouchedUser(true); setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '')); }} placeholder="grandmajo" />
+          onChange={(e) => { setTouchedUser(true); setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '')); }} placeholder="e.g. grandmajo" />
         <span className="hint">You'll type this to sign in on a new phone.</span>
       </label>
-      <PinInput label="Make a 6-digit PIN" value={pin} onChange={setPin} />
-      <PinInput label="Type the PIN again" value={pin2} onChange={setPin2} />
+      <PinInput label="Make a 6-digit PIN" value={pin} onChange={setPin} isNew />
+      <PinInput label="Type the PIN again" value={pin2} onChange={setPin2} isNew note={pin2.length > 0 && (
+        pin2.length === 6 && pin === pin2
+          ? <span className="pin-match ok" role="status"><Icon name="check" size={18} stroke={3} /> PINs match</span>
+          : pin2.length === 6 || !pin.startsWith(pin2)
+            ? <span className="pin-match no" role="status">These don't match yet</span>
+            : null
+      )} />
       {err && <div className="error" role="alert">{err}</div>}
-      <button className="btn btn-primary btn-block" disabled={busy || !name.trim() || username.length < 3 || pin.length !== 6 || pin2.length !== 6}>
+      <button className="btn btn-primary btn-block" disabled={busy}>
         {busy ? 'Setting up…' : inviteCode ? 'Join the family' : kidCode ? 'Make my list mine' : 'Create my login'}
       </button>
       <p className="hint center">Write your username and PIN down somewhere safe. Forgot it? Whoever invited you can reset your PIN.</p>

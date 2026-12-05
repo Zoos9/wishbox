@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { go } from '../lib';
 import { initial } from '../lib';
@@ -127,6 +128,8 @@ const paths: Record<string, ReactNode> = {
   family: <><circle cx="9" cy="8" r="3.5" /><circle cx="17" cy="9.5" r="2.5" /><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6" /><path d="M15 15.5c3 0 6 1.5 6 4.5" /></>,
   heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  home: <><path d="M4 11l8-7 8 7" /><path d="M6 9.5V19a1 1 0 0 0 1 1h3.5v-5h3v5H17a1 1 0 0 0 1-1V9.5" /></>,
+  ext: <><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
   bag: <><path d="M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
   calendar: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
   back: <path d="M15 5l-7 7 7 7" />,
@@ -170,36 +173,40 @@ export function Avatar({ name, color, size = 42 }: { name: string; color: string
   );
 }
 
-export function Hearts({ n, onChange, size = 14 }: { n: number; onChange?: (n: number) => void; size?: number }) {
-  if (onChange) {
-    return (
-      <span className="hearts-edit" role="radiogroup" aria-label="How much you want it">
-        {[1, 2, 3].map((i) => (
-          <button key={i} type="button" role="radio" aria-checked={n === i}
-            aria-label={['A little', 'A lot', 'More than anything'][i - 1]} onClick={() => onChange(i)}>
-            <Icon name="heart" size={30} stroke={2.2} fill={i <= n ? 'currentColor' : 'none'} />
-          </button>
-        ))}
-      </span>
-    );
-  }
-  return (
-    <span className="hearts" aria-label={`${n} of 3 hearts`}>
-      {[1, 2, 3].map((i) => <Icon key={i} name="heart" size={size} stroke={2.4} fill={i <= n ? 'currentColor' : 'none'} />)}
-    </span>
-  );
-}
-
 export function Chip({ tone, children }: { tone: 'open' | 'planned' | 'bought' | 'partial' | 'gone'; children: ReactNode }) {
   return <span className={'chip chip-' + tone}>{children}</span>;
 }
 
-export function Thumb({ src, tint, size = 72 }: { src: string | null; tint: string; size?: number }) {
+// Wishes without a photo get a little picture guessed from their name.
+const PICTURES: [RegExp, string][] = [
+  [/\bsocks?\b/, '🧦'], [/\b(book|novel|kindle|crossword|puzzle book)s?\b/, '📚'], [/\b(mug|cup|tumbler|coffee|tea)s?\b/, '☕'],
+  [/\b(game|switch|xbox|playstation|ps5|nintendo|controller)s?\b/, '🎮'], [/\b(lego|blocks?|bricks?)\b/, '🧱'],
+  [/\b(headphones?|earbuds?|airpods|speaker)s?\b/, '🎧'], [/\b(plush|teddy|stuffed|unicorn|doll)s?\b/, '🧸'],
+  [/\b(camera|polaroid)s?\b/, '📷'], [/\b(watch|clock)(es)?\b/, '⌚'], [/\b(shoes?|sneakers?|boots?|slippers?)\b/, '👟'],
+  [/\b(shirt|sweater|hoodie|jacket|coat|pajamas?|scarf|hat|gloves?|dress)s?\b/, '🧥'], [/\b(bike|bicycle|scooter)s?\b/, '🚲'],
+  [/\b(ball|football|soccer|basketball)s?\b/, '⚽'], [/\b(art|paint|crayons?|markers?|pencils?|sketch)\b/, '🎨'],
+  [/\b(kitchen|pan|pot|oven|knife|cook|baking)s?\b/, '🍳'], [/\b(plant|garden|flowers?|seeds?)s?\b/, '🪴'],
+  [/\b(candle|perfume|lotion|spa|bath)s?\b/, '🕯️'], [/\b(jewel|necklace|ring|bracelet|earrings?)\w*\b/, '💍'],
+  [/\b(phone|tablet|ipad|laptop|computer)s?\b/, '📱'], [/\b(music|guitar|piano|ukulele|drum)s?\b/, '🎸'],
+  [/\b(class|lesson|tickets?|concert|trip|experience|day off|massage)s?\b/, '🎟️'], [/\b(chocolate|candy|sweets|snacks?|cookies?)\b/, '🍫'],
+  [/\b(dog|cat|pet)s?\b/, '🐾'], [/\b(blanket|pillow|pillowcase|sheets?|bed)s?\b/, '🛏️'], [/\b(truck|car|train)s?\b/, '🚚'],
+  [/\b(frame|photo|picture)s?\b/, '🖼️'], [/\b(gift card|money|cash)\b/, '💳'],
+];
+export function pictureFor(title: string | undefined): string | null {
+  if (!title) return null;
+  const t = title.toLowerCase();
+  for (const [re, pic] of PICTURES) if (re.test(t)) return pic;
+  return null;
+}
+
+export function Thumb({ src, tint, size = 72, title }: { src: string | null; tint: string; size?: number; title?: string }) {
+  const pic = pictureFor(title);
   return (
     <div className="thumb" style={{ width: size, height: size, background: tint }}>
       {src
         ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-        : <Icon name="gift" size={size * 0.42} stroke={1.8} />}
+        : pic ? <span aria-hidden="true" style={{ fontSize: size * 0.5, lineHeight: 1 }}>{pic}</span>
+          : <Icon name="gift" size={size * 0.42} stroke={1.8} />}
     </div>
   );
 }
@@ -228,6 +235,7 @@ export function Sheet({ onClose, children, label }: { onClose: () => void; child
     <div className="sheet-wrap" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" aria-hidden="true" />
+        <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}><Icon name="close" size={22} stroke={2.6} /></button>
         {children}
       </div>
     </div>
@@ -244,7 +252,12 @@ export function Empty({ mood = 'happy', title, children }: { mood?: BoxyMood; ti
   );
 }
 
-export function Nav({ active }: { active: 'home' | 'me' | 'shopping' | 'events' | '' }) {
+/**
+ * Bottom bar. `add` is where the big + goes: your own list by default, a kid's
+ * list when you're on a kid list you manage, and null hides it (on someone
+ * else's list, where "add" would be read as "add a gift for them").
+ */
+export function Nav({ active, add = 'add' }: { active: 'home' | 'me' | 'shopping' | 'events' | ''; add?: string | null }) {
   const tab = (key: typeof active, href: string, icon: string, label: string) => (
     <a href={'#/' + href} className={'nav-tab' + (active === key ? ' on' : '')} aria-current={active === key ? 'page' : undefined}>
       <Icon name={icon} size={24} />{label}
@@ -252,11 +265,13 @@ export function Nav({ active }: { active: 'home' | 'me' | 'shopping' | 'events' 
   );
   return (
     <nav className="nav" aria-label="Main">
-      {tab('home', '', 'family', 'Family')}
+      {tab('home', '', 'home', 'Home')}
       {tab('me', 'me', 'heart', 'My list')}
-      <button type="button" className="nav-add" aria-label="Add a wish" onClick={() => go('add')}>
-        <Icon name="plus" size={28} stroke={3} />
-      </button>
+      {add
+        ? <button type="button" className="nav-add" aria-label="Add a wish" onClick={() => go(add)}>
+            <Icon name="plus" size={28} stroke={3} />
+          </button>
+        : <span className="nav-add-gap" aria-hidden="true" />}
       {tab('shopping', 'shopping', 'bag', 'Shopping')}
       {tab('events', 'events', 'calendar', 'Events')}
     </nav>
@@ -268,12 +283,13 @@ export function Spinner() {
 }
 
 export const SWATCHES = ['#FFC94A', '#FFB3A8', '#D5F5EA', '#EDE8FF', '#FFF1C9', '#BDE3FF', '#FFD6EC', '#E3F5B8'];
+const SWATCH_NAMES = ['Sunny yellow', 'Peach', 'Mint', 'Lavender', 'Cream', 'Sky blue', 'Pink', 'Lime'];
 
 export function ColorPick({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
     <div className="swatches" role="radiogroup" aria-label="Colour">
       {SWATCHES.map((c) => (
-        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={c}
+        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={SWATCH_NAMES[SWATCHES.indexOf(c)]}
           className={'swatch' + (value === c ? ' on' : '')} style={{ background: c }} onClick={() => onChange(c)} />
       ))}
     </div>
@@ -318,4 +334,26 @@ export function BirthdayPicker({ value, onChange, withYear = false, disabled }: 
       )}
     </div>
   );
+}
+
+// ---------- friendly "are you sure?" sheet (instead of the browser's grey box) ----------
+
+interface ConfirmAsk { title: string; body?: string; yes: string; no?: string; danger?: boolean }
+
+/** const [confirmEl, confirm] = useConfirm(); if (await confirm({...})) … ; render {confirmEl}. */
+export function useConfirm(): [ReactNode, (ask: ConfirmAsk) => Promise<boolean>] {
+  const [ask, setAsk] = useState<(ConfirmAsk & { done: (ok: boolean) => void }) | null>(null);
+  const confirm = useCallback((a: ConfirmAsk) => new Promise<boolean>((resolve) => {
+    setAsk({ ...a, done: (ok) => { setAsk(null); resolve(ok); } });
+  }), []);
+  const el = ask ? (
+    <Sheet onClose={() => ask.done(false)} label={ask.title}>
+      <div className="center"><Boxy size={84} mood={ask.danger ? 'shy' : 'wow'} /></div>
+      <h2 className="center" style={{ fontSize: 22 }}>{ask.title}</h2>
+      {ask.body && <p className="hint center">{ask.body}</p>}
+      <button className={'btn btn-block ' + (ask.danger ? 'btn-danger' : 'btn-primary')} onClick={() => ask.done(true)}>{ask.yes}</button>
+      <button className="btn btn-white btn-block" onClick={() => ask.done(false)}>{ask.no ?? 'Never mind'}</button>
+    </Sheet>
+  ) : null;
+  return [el, confirm];
 }

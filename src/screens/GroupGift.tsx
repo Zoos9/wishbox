@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, Boxy, Empty, Header, Icon, Nav, Sheet, Thumb } from '../components/ui';
+import { Avatar, Boxy, Empty, Header, Icon, Nav, Sheet, Thumb, useConfirm } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { confetti } from './ClaimSheet';
 import { back, money } from '../lib';
 
 export function GroupGift({ itemId }: { itemId: string }) {
   const { data, session, personFor, reload, toast, nameOf } = useStore();
+  const [confirmEl, confirm] = useConfirm();
   const [inviting, setInviting] = useState(false);
   const [amount, setAmount] = useState<string | null>(null);
   const [editNote, setEditNote] = useState<string | null>(null);
@@ -36,6 +37,8 @@ export function GroupGift({ itemId }: { itemId: string }) {
   const isOrganizer = group.organizer_id === uid;
   const pledged = members.filter((m) => m.status === 'in').reduce((n, m) => n + (m.amount ?? 0), 0);
   const goal = group.target_amount ?? item.price ?? null;
+  // What's left to cover, not counting my current share.
+  const rest = goal ? Math.max(0, Math.round((goal - pledged + (me?.status === 'in' ? me.amount ?? 0 : 0)) * 100) / 100) : 0;
   const pct = goal ? Math.min(100, Math.round((pledged / goal) * 100)) : 0;
   const memberIds = new Set(members.map((m) => m.user_id));
   // Never offer the person the gift is for (the server refuses anyway).
@@ -73,7 +76,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
               <span className="label" style={{ color: '#D9D3F2' }}>Group gift for {person.name}</span>
               <h1 style={{ fontSize: 24, color: 'var(--white)' }}>{item.title}</h1>
             </div>
-            <Thumb src={item.image_url} tint={tintFor(item.id)} size={56} />
+            <Thumb src={item.image_url} tint={tintFor(item.id)} size={56} title={item.title} />
           </div>
           {goal != null ? (
             <div className="list" style={{ gap: 8 }}>
@@ -98,7 +101,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
                 <Avatar name={p?.display_name ?? '?'} color={p?.color ?? '#EEE'} size={38} />
                 <div className="grow">
                   <b>{nm}</b>
-                  <div className="hint" style={{ fontSize: 13 }}>
+                  <div className="hint" style={{ fontSize: 14 }}>
                     {m.user_id === group.organizer_id ? 'Organizer · buying it' : m.status === 'in' ? 'In' : m.status === 'out' ? 'Sitting this one out' : "Invited · hasn't answered"}
                   </div>
                 </div>
@@ -147,7 +150,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
                   <button className="btn btn-white grow" onClick={() => setTarget(goal != null ? String(goal) : '')}>Set the total</button>
                 </div>
                 <button className="link-btn" style={{ color: '#B3261E' }} disabled={busy}
-                  onClick={() => { if (window.confirm('Cancel this group gift? The wish becomes up for grabs again.')) act(async () => { must(await supabase.from('gift_groups').delete().eq('id', group.id)); back('shopping'); }, 'Group gift cancelled'); }}>
+                  onClick={async () => { if (await confirm({ title: 'Cancel this group gift?', body: 'The wish becomes up for grabs again.', yes: 'Cancel it', no: 'Keep it', danger: true })) act(async () => { must(await supabase.from('gift_groups').delete().eq('id', group.id)); back('shopping'); }, 'Group gift cancelled'); }}>
                   Cancel the group gift
                 </button>
               </div>
@@ -178,7 +181,15 @@ export function GroupGift({ itemId }: { itemId: string }) {
         <Sheet onClose={() => setAmount(null)} label="Your share">
           <h2>How much are you putting in?</h2>
           <p className="hint">Just so everyone can see the total. Nobody pays through Wishbox.</p>
-          <input className="input" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="$40 (or leave blank)" />
+          <div className="seg">
+            {[20, 50].map((n) => (
+              <button key={n} type="button" aria-pressed={amount === String(n)} onClick={() => setAmount(String(n))}>${n}</button>
+            ))}
+            {rest > 0 && (
+              <button type="button" aria-pressed={amount === String(rest)} onClick={() => setAmount(String(rest))}>The rest ({money(rest)})</button>
+            )}
+          </div>
+          <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Or type an amount, e.g. $35" aria-label="Amount" />
           <button className="btn btn-primary btn-block" disabled={busy}
             onClick={() => { const n = amount.trim() ? Number(amount.replace(/[^0-9.]/g, '')) : null; setAmount(null); setMine({ amount: n != null && !Number.isNaN(n) ? n : null, status: 'in' }); }}>
             Save
@@ -207,6 +218,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
           </button>
         </Sheet>
       )}
+      {confirmEl}
     </>
   );
 }

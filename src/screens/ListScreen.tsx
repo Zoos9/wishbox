@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { Avatar, Boxy, Empty, Header, Icon, Nav } from '../components/ui';
 import { ItemCard } from '../components/ItemCard';
 import { ClaimSheet } from './ClaimSheet';
-import { ageOn, back, go, itemState, nextBirthday, possessive, shortDate } from '../lib';
+import { ageOn, back, go, itemState, nextBirthday, possessive, queryParam, shortDate } from '../lib';
 import type { Item, Occasion } from '../types';
 import { Balloons, Bunting } from '../components/Festive';
-import { daysToBirthday, listTheme } from '../theme';
+import { appTheme, daysToBirthday, listTheme } from '../theme';
 
 type Filter = 'all' | 'open' | 'cheap' | Occasion;
 
@@ -15,8 +15,18 @@ const BIRTHDAY_SHOW_DAYS = 60;
 
 export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const { data, people, session } = useStore();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(() => {
+    const f = queryParam('for');
+    return f === 'christmas' || f === 'birthday' ? f : 'all';
+  });
   const [claiming, setClaiming] = useState<Item | null>(null);
+  // Just added a wish: scroll to it and make it glow.
+  const [fresh] = useState(() => queryParam('new'));
+  useEffect(() => {
+    if (!fresh) return;
+    const t = setTimeout(() => document.getElementById('item-' + fresh)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+    return () => clearTimeout(t);
+  }, [fresh]);
   if (!data) return null;
   const uid = session!.user.id;
   const person = people.find((p) => p.kind === kind && p.id === id);
@@ -36,7 +46,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const all = data.items
     .filter((i) => (kind === 'u' ? i.owner_id === id : i.kid_id === id))
     .filter((i) => !i.deleted_at)
-    .sort((a, b) => b.hearts - a.hearts || b.sort_order - a.sort_order);
+    .sort((a, b) => b.sort_order - a.sort_order);
 
   const shown = all.filter((i) => {
     switch (filter) {
@@ -47,9 +57,13 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
     }
   });
 
+  // On someone else's list: what's still up for grabs first, taken ones folded away.
+  const open = shown.filter((i) => !itemState(data, i, uid).full || itemState(data, i, uid).mine);
+  const taken = shown.filter((i) => !open.includes(i));
+
   const filters: [Filter, string][] = mine
     ? [['all', `All ${all.length}`], ['christmas', 'Christmas'], ['birthday', 'Birthday'], ['anytime', 'Anytime']]
-    : [['all', `All ${all.length}`], ['open', `Up for grabs ${all.filter((i) => !itemState(data, i, uid).full).length}`], ['cheap', 'Under $30'],
+    : [['all', `All ${all.length}`], ['cheap', 'Under $30'],
       ...(['christmas', 'birthday'] as const).filter((o) => all.some((i) => i.occasion === o))
         .map((o): [Filter, string] => [o, o === 'christmas' ? 'Christmas' : 'Birthday'])];
 
@@ -58,13 +72,13 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const sub = [
     age != null ? `Age ${age}` : null,
     bday ? `Birthday ${shortDate(bday)}` : null,
-    `${all.length} ${all.length === 1 ? 'wish' : 'wishes'}`,
   ].filter(Boolean).join(' · ');
 
   const managers = data.kidManagers.filter((m) => m.kid_id === id).map((m) => m.user_id === uid ? 'you' : data.profiles[m.user_id]?.display_name || 'someone');
 
   // Someone else's list wears the outfit of what's coming up for them (or the occasion filter picked).
-  const theme = mine ? null : listTheme(person, filter);
+  // My own list dresses up for Christmas too.
+  const theme = mine ? (appTheme() === 'christmas' ? 'christmas' : null) : listTheme(person, filter);
   const toBday = daysToBirthday(person);
   const zone = theme === 'christmas' ? 'Elf zone.' : theme === 'birthday' ? 'Party zone.' : 'Secret zone.';
 
@@ -73,7 +87,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   return (
     <>
       <main className={'screen' + (theme ? ' list-' + theme : '')}>
-        <div className={'hero' + (theme ? ' hero-' + theme : '')} style={{ background: mine ? 'var(--grape-soft)' : theme ? undefined : person.color }}>
+        <div className={'hero' + (theme ? ' hero-' + theme : '')} style={{ background: theme ? undefined : mine ? 'var(--grape-soft)' : person.color }}>
           {theme === 'birthday' && <Bunting />}
           <div className="top">
             {!(mine && kind === 'u') && (
@@ -81,13 +95,14 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
                 <Icon name="back" stroke={2.4} />
               </button>
             )}
-            <Avatar name={person.name} color={mine ? person.color : '#FFFFFF'} size={52} />
+            {/* In a dressed-up header Boxy stands in for the avatar, so the title gets room. */}
+            {!theme && <span className="avatar-ring"><Avatar name={person.name} color={mine ? person.color : '#FFFFFF'} size={48} /></span>}
             <div className="top-text">
               <h1 style={{ fontSize: 26 }}>{title}</h1>
-              <span className="top-sub">{kind === 'k' && managers.length ? `${sub} · managed by ${managers.join(' and ')}` : sub}</span>
+              {sub && <span className="top-sub">{sub}</span>}
             </div>
-            {theme === 'christmas' && <Boxy size={76} outfit="santa" />}
-            {theme === 'anytime' && <Boxy size={64} />}
+            {theme === 'christmas' && <Boxy size={60} outfit="santa" mood={mine ? 'shy' : 'happy'} />}
+            {theme === 'anytime' && <Boxy size={56} />}
           </div>
           {theme === 'birthday' && (
             <div className="party-row">
@@ -107,28 +122,30 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           )}
           {mine ? (
             <div className="banner">
-              <Boxy size={40} mood="shy" />
+              {theme ? <Icon name="eyeOff" size={18} /> : <Boxy size={40} mood="shy" />}
               <span><b>Surprise shield is on.</b> Boxy won't peek and neither can you. Nobody can tell you what's been claimed.</span>
             </div>
           ) : person.managed ? (
             <div className="banner">
               <Icon name="eye" size={18} />
-              Parent view: you can see claims. {person.name} can't.
+              <span><b>Parent view.</b> You can see claims, {person.name} can't.{managers.length ? ` Managed by ${managers.join(' and ')}.` : ''}</span>
             </div>
           ) : (
             <div className="banner">
               <Icon name="eyeOff" size={18} />
-              {zone} {person.name} can't {theme === 'birthday' ? 'peek' : 'see any of this'}.
+              <span><b>{zone}</b> {person.name} can't see who's getting what.</span>
             </div>
           )}
         </div>
         {theme === 'christmas' && <div className="cane-strip" aria-hidden="true" />}
 
-        <div className="seg" role="group" aria-label="Filter">
-          {filters.map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
-          ))}
-        </div>
+        {(all.length >= 5 || filter !== 'all') && (
+          <div className="seg seg-scroll" role="group" aria-label="Filter">
+            {filters.map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
+            ))}
+          </div>
+        )}
 
         {canEdit && (
           <div className="row">
@@ -147,15 +164,42 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           </Empty>
         ) : shown.length === 0 ? (
           <p className="hint center">Nothing here with that filter.</p>
-        ) : (
+        ) : mine ? (
           <div className="list">
             {shown.map((item) => (
-              <ItemCard key={item.id} item={item} showStatus={showStatus}
-                onClick={() => (canEdit && mine ? go('edit/' + item.id) : setClaiming(item))} />
+              <ItemCard key={item.id} item={item} showStatus={false} highlight={item.id === fresh}
+                onClick={() => go('edit/' + item.id)} />
             ))}
           </div>
+        ) : (
+          <>
+            {open.length > 0 ? (
+              <div className="list">
+                {open.map((item) => (
+                  <ItemCard key={item.id} item={item} showStatus={showStatus} highlight={item.id === fresh}
+                    onClick={() => setClaiming(item)}
+                    footer={<span className="claim-pill">{itemState(data, item, uid).mine ? 'Yours · change' : 'Claim'}</span>} />
+                ))}
+              </div>
+            ) : (
+              <div className="card row" style={{ alignItems: 'center' }}>
+                <Boxy size={54} mood="happy" />
+                <p className="hint grow">Everything here is taken. Nice work, family! Check back if {person.name} adds more.</p>
+              </div>
+            )}
+            {taken.length > 0 && (
+              <details className="taken">
+                <summary>Already taken ({taken.length})</summary>
+                <div className="list">
+                  {taken.map((item) => (
+                    <ItemCard key={item.id} item={item} showStatus={showStatus} onClick={() => setClaiming(item)} />
+                  ))}
+                </div>
+              </details>
+            )}
+          </>
         )}
-        {mine && all.length > 0 && <p className="hint center">Tap a wish to edit it · hearts = how much you want it</p>}
+        {mine && all.length > 0 && <p className="hint center">Tap a wish to edit it</p>}
         {kind === 'k' && person.managed && (
           <a className="note-card" href={`#/kid/${id}/settings`}>
             <Icon name="phone" size={24} />
@@ -163,7 +207,8 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           </a>
         )}
       </main>
-      <Nav active={mine && kind === 'u' ? 'me' : 'home'} />
+      <Nav active={mine && kind === 'u' ? 'me' : 'home'}
+        add={mine ? 'add' : kind === 'k' && person.managed ? `add?kid=${id}` : null} />
       {claiming && <ClaimSheet item={claiming} onClose={() => setClaiming(null)} canEdit={canEdit} />}
     </>
   );

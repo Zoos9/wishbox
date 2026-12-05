@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { Boxy, Icon } from '../components/ui';
 import { back } from '../lib';
 
-export const isStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
-
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+import { isIOS, isStandalone } from '../pass';
+export { isStandalone };
 
 export function Install() {
   const [os, setOs] = useState<'ios' | 'android'>(isIOS() ? 'ios' : 'android');
@@ -13,7 +11,7 @@ export function Install() {
     ? [
         <>In <b>Safari</b>, tap the Share button <Icon name="share" size={18} /> at the bottom of the screen</>,
         <>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b></>,
-        <>Open Wishbox from your home screen and sign in once more (iPhones keep the app's login separate from Safari)</>,
+        <>Open Wishbox from your home screen and tap <b>Continue</b>, then <b>Paste</b>. That signs you in, no PIN typing (it works for 30 minutes).</>,
       ]
     : [
         <>In <b>Chrome</b>, tap the menu (three dots) at the top right</>,
