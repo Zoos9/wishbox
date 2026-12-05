@@ -18,3 +18,22 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js');
   });
 }
+
+// Pick up new versions: when the app comes back to the front (or every few
+// minutes), check whether a newer build is live and reload into it.
+if (import.meta.env.PROD) {
+  let checking = false;
+  const check = async () => {
+    if (checking || document.visibilityState !== 'visible') return;
+    checking = true;
+    try {
+      const res = await fetch(import.meta.env.BASE_URL + 'version.json', { cache: 'no-store' });
+      const { build } = await res.json();
+      const busy = document.querySelector('.sheet, input:focus, textarea:focus');
+      if (build && build !== __BUILD_ID__ && !busy) window.location.reload();
+    } catch { /* offline */ } finally { checking = false; }
+  };
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 5 * 60 * 1000);
+  setTimeout(check, 3000);
+}
