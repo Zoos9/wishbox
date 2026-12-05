@@ -21,6 +21,8 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
     return f === 'christmas' || f === 'birthday' ? f : 'all';
   });
   const [claiming, setClaiming] = useState<Item | null>(null);
+  // Sitting with your kid going through their list: hide every claim from view.
+  const [kidMode, setKidMode] = useState(false);
   // Just added a wish: scroll to it and make it glow.
   const [fresh] = useState(() => queryParam('new'));
   useEffect(() => {
@@ -41,7 +43,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
     );
   }
 
-  const mine = person.shielded;               // my own list (or I'm this kid)
+  const mine = person.shielded || kidMode;    // my own list (or I'm this kid), or a parent hiding claims
   const canEdit = mine || person.managed;     // I can add / change wishes
   const showStatus = !mine;                   // see who claimed what
   const all = data.items
@@ -93,12 +95,12 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
 
   // Someone else's list wears the outfit of what's coming up for them (or the occasion filter picked).
   // My own list dresses up for Christmas too.
-  const theme = mine ? (appTheme() === 'christmas' ? 'christmas' : null) : listTheme(person, filter);
+  const theme = person.shielded ? (appTheme() === 'christmas' ? 'christmas' : null) : listTheme(person, filter);
   const toBday = toBdayDays;
   const xDays = daysUntilChristmas();
   const zone = theme === 'christmas' ? 'Elf zone.' : theme === 'birthday' ? 'Party zone.' : 'Secret zone.';
 
-  const title = mine && kind === 'u' ? 'My wishes' : possessive(person.name) + ' wishes';
+  const title = person.shielded && kind === 'u' ? 'My wishes' : possessive(person.name) + ' wishes';
 
   return (
     <>
@@ -142,7 +144,13 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
               <Boxy size={76} outfit="party" />
             </div>
           )}
-          {mine ? (
+          {kidMode ? (
+            <div className="banner">
+              <Icon name="eyeOff" size={18} />
+              <span className="grow"><b>Claims hidden.</b> Safe to go through the list with {person.name}.</span>
+              <button type="button" className="btn btn-small btn-white" onClick={() => setKidMode(false)}>Show claims</button>
+            </div>
+          ) : mine ? (
             <div className="banner">
               {theme ? <Icon name="eyeOff" size={18} /> : <Boxy size={40} mood="shy" />}
               <span><b>Surprise shield is on.</b> Boxy won't peek and neither can you. Nobody can tell you what's been claimed.</span>
@@ -150,7 +158,8 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           ) : person.managed ? (
             <div className="banner">
               <Icon name="eye" size={18} />
-              <span><b>Parent view.</b> You can see claims, {person.name} can't.{managers.length ? ` Managed by ${managers.join(' and ')}.` : ''}</span>
+              <span className="grow"><b>Parent view.</b> You can see claims, {person.name} can't.{managers.length ? ` Managed by ${managers.join(' and ')}.` : ''}</span>
+              <button type="button" className="btn btn-small btn-white" onClick={() => setKidMode(true)}>Hide claims</button>
             </div>
           ) : (
             <div className="banner">
@@ -172,7 +181,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
         {canEdit && (
           <div className="row">
             <button className="btn btn-soft grow" onClick={() => go(kind === 'k' ? `add?kid=${id}` : 'add')}>
-              <Icon name="plus" /> {kind === 'k' && !mine ? `Add for ${person.name}` : 'Add a wish'}
+              <Icon name="plus" /> {kind === 'k' && !person.shielded ? `Add for ${person.name}` : 'Add a wish'}
             </button>
             <button className="btn btn-white" onClick={() => go(kind === 'k' ? `import?kid=${id}` : 'import')}>
               <Icon name="import" /> Import a list
@@ -181,7 +190,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
         )}
 
         {all.length === 0 ? (
-          <Empty title={mine ? 'Your list is empty' : `${person.name} hasn't added wishes yet`} mood={mine ? 'happy' : 'sleep'}>
+          <Empty title={person.shielded ? 'Your list is empty' : `${person.name} hasn't added wishes yet`} mood={mine ? 'happy' : 'sleep'}>
             <p>{mine ? 'Paste a link from any store, type an idea, or import a whole Amazon wish list.' : 'Check back soon. Boxy will keep an eye out.'}</p>
           </Empty>
         ) : shown.length === 0 ? (
@@ -231,7 +240,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
         )}
       </main>
       <Nav active={mine && kind === 'u' ? 'me' : 'home'}
-        add={mine ? 'add' : kind === 'k' && person.managed ? `add?kid=${id}` : null} />
+        add={person.shielded ? 'add' : kind === 'k' && person.managed ? `add?kid=${id}` : null} />
       {claiming && <ClaimSheet item={claiming} onClose={() => setClaiming(null)} canEdit={canEdit} />}
     </>
   );

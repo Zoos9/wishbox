@@ -114,3 +114,5 @@ body[data-theme="christmas"] .top-festive { padding-bottom: 10px; border-bottom:
 body[data-theme="christmas"] .top-festive h1::after { content: ' 🎄'; font-size: .8em; }
 .avatar-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
 .avatar-wrap .theme-badge { top: auto; left: auto; right: -8px; bottom: -6px; width: 22px; height: 22px; }
+.lights-caption { display: block; text-align: center; font-size: 13px; font-weight: 800; color: #CFC8F0; margin-top: -2px; }
+.xmas-count span { color: var(--white); }

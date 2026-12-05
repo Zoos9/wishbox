@@ -55,6 +55,16 @@ export function Home() {
   const { others, needs, covered, bdayCards, xDays, xmasSoon, xCovered } = giftPlan(data, people, uid);
 
   const xmas = appTheme() === 'christmas';
+  // Boxy shows how you're doing: peeking while people still need a gift from you,
+  // cheering once everyone's covered, napping once every gift is bought too.
+  const stillToBuy = data.claims.some((c) => c.user_id === uid && c.status === 'planned' && !data.items.find((i) => i.id === c.item_id)?.deleted_at)
+    || data.groups.some((g) => g.organizer_id === uid && g.status === 'open');
+  const boxyMood = others.length === 0 ? 'happy' : needs.length > 0 ? 'peek' : stillToBuy ? 'happy' : 'sleep';
+  const boxySays = others.length === 0 ? '' : needs.length > 0
+    ? `${needs.length} ${needs.length === 1 ? 'person still needs' : 'people still need'} a gift from you`
+    : stillToBuy ? "Everyone's covered! Now just buy the rest." : 'All covered and bought. Boxy can nap.';
+  // One light per person: lit once you've got them covered.
+  const bulbs = others.map((p) => ({ name: p.name, lit: !needs.some((n) => n.person.key === p.key) }));
   // Group gifts someone asked me to chip in on, still unanswered.
   const invites = data.groupMembers.filter((m) => m.user_id === uid && m.status === 'invited').flatMap((m) => {
     const g = data.groups.find((x) => x.id === m.group_id);
@@ -114,17 +124,25 @@ export function Home() {
                 <span className="top-sub">{data.family.name}</span>
                 <h1 style={{ fontSize: 28 }}>{xDays === 0 ? 'Merry Christmas' : 'Hi'}, {me.display_name}!</h1>
               </div>
-              <Boxy size={72} outfit="santa" mood="happy" bounce />
+              <span title={boxySays}><Boxy size={72} outfit="santa" mood={boxyMood} bounce={boxyMood !== 'sleep'} label={boxySays || undefined} /></span>
               {meButton}
             </div>
-            <StringLights />
+            <StringLights people={bulbs.length ? bulbs : undefined} />
+            {bulbs.length > 0 && (
+              <span className="lights-caption">
+                {needs.length === 0 ? `All ${bulbs.length} lights on! ` : `${bulbs.length - needs.length} of ${bulbs.length} lights on. `}
+                {boxySays}
+              </span>
+            )}
           </div>
         ) : (
           <div className="top">
             <div className="top-text">
               <span className="top-sub">{data.family.name}</span>
               <h1 style={{ fontSize: 28 }}>Hi {me.display_name}!</h1>
+              {boxySays && <span className="top-sub">{boxySays}</span>}
             </div>
+            <Boxy size={56} mood={boxyMood} bounce={boxyMood !== 'sleep'} />
             {meButton}
           </div>
         )}

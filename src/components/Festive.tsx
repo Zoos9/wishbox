@@ -8,15 +8,27 @@ const BULBS: [number, number, number, string][] = [
   [335, 14, -8, '#FFC94A'], [370, 13, 10, '#FF6B57'],
 ];
 
-export function StringLights() {
+/**
+ * The string of lights in the Christmas header. Given `people`, there is one
+ * bulb per person, lit once you've got them covered; unlit bulbs stay grey.
+ */
+export function StringLights({ people }: { people?: { name: string; lit: boolean }[] } = {}) {
+  const bulbs = people && people.length
+    ? people.slice(0, 14).map((p, i, all) => {
+        const x = Math.round((390 * (i + 0.5)) / all.length);
+        const base = BULBS[i % BULBS.length];
+        return { x, y: 11 + (i % 2) * 4, r: base[2], c: p.lit ? base[3] : '#8A84A8', lit: p.lit, name: p.name };
+      })
+    : BULBS.map(([x, y, r, c]) => ({ x, y, r, c, lit: true, name: '' }));
   return (
     <svg className="lights" viewBox="0 0 390 34" preserveAspectRatio="none" aria-hidden="true">
       <path d="M-5 6 Q 35 26 75 8 T 155 8 T 235 8 T 315 8 T 395 8" fill="none" stroke="#0E3B2C" strokeWidth="2.5" />
-      {BULBS.map(([x, y, r, c], i) => (
-        <g key={i} transform={`translate(${x} ${y}) rotate(${r})`}>
+      {bulbs.map((b, i) => (
+        <g key={i} transform={`translate(${b.x} ${b.y}) rotate(${b.r})`} className={b.lit ? 'bulb-on' : 'bulb-off'}>
+          {b.name && <title>{b.name}{b.lit ? ': covered' : ': still needs a gift'}</title>}
           <rect x="-3" y="-2" width="6" height="5" rx="1" fill="#0E3B2C" />
-          <ellipse className="bulb-glow" cx="0" cy="9" rx="9" ry="12" fill={c} opacity=".25" style={{ animationDelay: `${(i % 3) * 0.6}s` }} />
-          <ellipse cx="0" cy="9" rx="5.5" ry="8" fill={c} />
+          {b.lit && <ellipse className="bulb-glow" cx="0" cy="9" rx="9" ry="12" fill={b.c} opacity=".25" style={{ animationDelay: `${(i % 3) * 0.6}s` }} />}
+          <ellipse cx="0" cy="9" rx="5.5" ry="8" fill={b.c} opacity={b.lit ? 1 : 0.55} />
         </g>
       ))}
     </svg>
