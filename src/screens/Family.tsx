@@ -15,6 +15,7 @@ export function Family() {
   const [birthday, setBirthday] = useState(me?.birthday ?? '');
   const [busy, setBusy] = useState(false);
   const [pinFor, setPinFor] = useState<{ id: string; name: string } | null>(null);
+  const [famName, setFamName] = useState(data?.family.name ?? '');
   if (!data || !me) return null;
   const uid = session!.user.id;
   const isAdmin = data.members.some((m) => m.user_id === uid && m.role === 'admin');
@@ -79,6 +80,23 @@ export function Family() {
           <span className="hint">Your username: <b>{me.username ?? session!.user.email}</b></span>
           {dirty && <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={saveProfile}>Save</button>}
         </section>
+
+        {isAdmin && (
+          <section className="card list">
+            <h2 style={{ fontSize: 20 }}>Family name</h2>
+            <div className="row">
+              <input className="input grow" maxLength={60} value={famName} onChange={(e) => setFamName(e.target.value)} aria-label="Family name" />
+              {famName.trim() && famName.trim() !== data.family.name && (
+                <button className="btn btn-primary" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  const { error } = await supabase.from('families').update({ name: famName.trim() }).eq('id', data.family.id);
+                  setBusy(false);
+                  if (error) toast(error.message); else { await reload(); toast('Renamed'); }
+                }}>Save</button>
+              )}
+            </div>
+          </section>
+        )}
 
         {isAdmin && link && (
           <section className="card list">
