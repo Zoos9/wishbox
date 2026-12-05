@@ -5,8 +5,13 @@ import { ItemCard } from '../components/ItemCard';
 import { ClaimSheet } from './ClaimSheet';
 import { ageOn, back, go, itemState, nextBirthday, possessive, shortDate } from '../lib';
 import type { Item, Occasion } from '../types';
+import { Balloons, Bunting } from '../components/Festive';
+import { daysToBirthday, listTheme } from '../theme';
 
 type Filter = 'all' | 'open' | 'cheap' | Occasion;
+
+/** Show the birthday countdown in the party header only when it's this close. */
+const BIRTHDAY_SHOW_DAYS = 60;
 
 export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const { data, people, session } = useStore();
@@ -44,7 +49,9 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
 
   const filters: [Filter, string][] = mine
     ? [['all', `All ${all.length}`], ['christmas', 'Christmas'], ['birthday', 'Birthday'], ['anytime', 'Anytime']]
-    : [['all', `All ${all.length}`], ['open', `Up for grabs ${all.filter((i) => !itemState(data, i, uid).full).length}`], ['cheap', 'Under $30']];
+    : [['all', `All ${all.length}`], ['open', `Up for grabs ${all.filter((i) => !itemState(data, i, uid).full).length}`], ['cheap', 'Under $30'],
+      ...(['christmas', 'birthday'] as const).filter((o) => all.some((i) => i.occasion === o))
+        .map((o): [Filter, string] => [o, o === 'christmas' ? 'Christmas' : 'Birthday'])];
 
   const bday = nextBirthday(person.birthday);
   const age = person.kind === 'k' ? ageOn(person.birthday) : null;
@@ -56,12 +63,18 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
 
   const managers = data.kidManagers.filter((m) => m.kid_id === id).map((m) => m.user_id === uid ? 'you' : data.profiles[m.user_id]?.display_name || 'someone');
 
+  // Someone else's list wears the outfit of what's coming up for them (or the occasion filter picked).
+  const theme = mine ? null : listTheme(person, filter);
+  const toBday = daysToBirthday(person);
+  const zone = theme === 'christmas' ? 'Elf zone.' : theme === 'birthday' ? 'Party zone.' : 'Secret zone.';
+
   const title = mine && kind === 'u' ? 'My wishes' : possessive(person.name) + ' wishes';
 
   return (
     <>
-      <main className="screen">
-        <div className="hero" style={{ background: mine ? 'var(--grape-soft)' : person.color }}>
+      <main className={'screen' + (theme ? ' list-' + theme : '')}>
+        <div className={'hero' + (theme ? ' hero-' + theme : '')} style={{ background: mine ? 'var(--grape-soft)' : theme ? undefined : person.color }}>
+          {theme === 'birthday' && <Bunting />}
           <div className="top">
             {!(mine && kind === 'u') && (
               <button type="button" className="icon-btn" aria-label="Back" onClick={() => back()}>
@@ -73,7 +86,25 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
               <h1 style={{ fontSize: 26 }}>{title}</h1>
               <span className="top-sub">{kind === 'k' && managers.length ? `${sub} · managed by ${managers.join(' and ')}` : sub}</span>
             </div>
+            {theme === 'christmas' && <Boxy size={76} outfit="santa" />}
+            {theme === 'anytime' && <Boxy size={64} />}
           </div>
+          {theme === 'birthday' && (
+            <div className="party-row">
+              <div className="party-count">
+                {toBday != null && toBday <= BIRTHDAY_SHOW_DAYS ? (
+                  <>
+                    <b>{toBday === 0 ? 'Today!' : `${toBday} ${toBday === 1 ? 'day' : 'days'}`}</b>
+                    <span>{toBday === 0 ? `Happy birthday, ${person.name}!` : age != null ? `till ${person.name} turns ${age + 1}.` : 'till cake time.'}</span>
+                  </>
+                ) : (
+                  <><b>Party wishes</b><span>Birthday ideas for {person.name}.</span></>
+                )}
+              </div>
+              <Balloons size={58} />
+              <Boxy size={76} outfit="party" />
+            </div>
+          )}
           {mine ? (
             <div className="banner">
               <Boxy size={40} mood="shy" />
@@ -87,10 +118,11 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           ) : (
             <div className="banner">
               <Icon name="eyeOff" size={18} />
-              Secret zone. {person.name} can't see any of this.
+              {zone} {person.name} can't {theme === 'birthday' ? 'peek' : 'see any of this'}.
             </div>
           )}
         </div>
+        {theme === 'christmas' && <div className="cane-strip" aria-hidden="true" />}
 
         <div className="seg" role="group" aria-label="Filter">
           {filters.map(([k, label]) => (

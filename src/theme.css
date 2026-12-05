@@ -1,0 +1,99 @@
+/* ================= Festive themes =================
+   The app wears Christmas in December (body[data-theme="christmas"]).
+   Someone else's list wears the outfit of what's coming up for them (.list-christmas / .list-birthday / .list-anytime). */
+
+:root {
+  --pine: #1F6B4F;
+  --pine-dark: #0E3B2C;
+  --holly: #D93A3A;
+}
+
+.snowfall, .xmas-hero, .hero-christmas {
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(255,255,255,.9) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 60%, rgba(255,255,255,.7) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 45% 85%, rgba(255,255,255,.8) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 90% 15%, rgba(255,255,255,.6) 0 1.5px, transparent 2.5px);
+  background-size: 90px 90px, 70px 70px, 110px 110px, 60px 60px;
+  animation: snowdrift 14s linear infinite;
+}
+@keyframes snowdrift { to { background-position: 0 90px, 10px 70px, -10px 110px, 0 60px; } }
+@media (prefers-reduced-motion: reduce) { .snowfall, .xmas-hero, .hero-christmas, .bulb-glow { animation: none !important; } }
+
+/* ---------- app-wide Christmas ---------- */
+body[data-theme="christmas"] {
+  background-color: var(--ground);
+  background-image: radial-gradient(circle at 30% 40%, #E4DEFA 0 2px, transparent 3px), radial-gradient(circle at 75% 80%, #E4DEFA 0 1.5px, transparent 2.5px);
+  background-size: 80px 80px, 64px 64px;
+}
+.xmas-hero {
+  background-color: var(--night); color: var(--white);
+  margin: calc(-18px - var(--safe-t)) -18px 0; padding: calc(18px + var(--safe-t)) 18px 0;
+  border-radius: 0 0 30px 30px; display: flex; flex-direction: column; gap: 4px; overflow: hidden;
+}
+.xmas-hero .top { gap: 8px; }
+.xmas-hero .top-sub { color: #CFC8F0; }
+.xmas-hero .boxy { margin: -10px -4px -14px 0; flex-shrink: 0; }
+.lights { display: block; width: calc(100% + 36px); height: 34px; margin: 0 -18px 6px; }
+.bulb-glow { animation: twinkle 1.8s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: .1; } to { opacity: .55; } }
+
+body[data-theme="christmas"] .countdown { background: var(--pine); box-shadow: 0 5px 0 var(--pine-dark); }
+body[data-theme="christmas"] .countdown h2 { color: var(--bow); }
+body[data-theme="christmas"] .countdown p { color: #E3F4EB; }
+body[data-theme="christmas"] .countdown-num { background: var(--holly); color: var(--white); box-shadow: inset 0 0 0 3px var(--bow); }
+body[data-theme="christmas"] .bar > div { background: var(--pine); }
+
+/* the add button becomes a red bauble */
+body[data-theme="christmas"] .nav-add {
+  position: relative; border-radius: 50%; background: var(--holly); color: var(--white);
+  box-shadow: 0 5px 0 var(--night), inset -8px -8px 0 rgba(0,0,0,.12);
+}
+body[data-theme="christmas"] .nav-add::before {
+  content: ''; position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+  width: 18px; height: 11px; border-radius: 3px; background: var(--bow); box-shadow: inset 0 0 0 2px var(--night);
+}
+body[data-theme="christmas"] .nav-tab.on { color: var(--pine); }
+
+.person { position: relative; }
+.theme-badge { position: absolute; top: 38px; left: 40px; width: 24px; height: 24px; padding: 2px; border-radius: 50%; background: var(--white); box-shadow: 0 1px 3px rgba(30,24,56,.25); }
+
+/* ---------- list outfits ---------- */
+.hero-christmas { background-color: var(--pine); border-radius: 0; padding-bottom: 18px; }
+.hero-christmas h1, .hero-anytime h1 { color: var(--white); }
+.hero-christmas .top-sub { color: #DDF3E8; }
+.hero-christmas .banner { background: var(--pine-dark); }
+.hero-christmas .boxy, .hero-anytime .boxy { margin: -14px -6px -18px 0; flex-shrink: 0; }
+.cane-strip { height: 12px; margin: -16px -18px 0; background: repeating-linear-gradient(-45deg, var(--holly) 0 12px, #FFFFFF 12px 24px); border-radius: 0 0 12px 12px; }
+.list-christmas .seg button[aria-pressed="true"] { background: var(--pine); }
+.list-christmas .chip:not(.chip-open) { border-radius: 6px 999px 999px 6px; padding-left: 22px; position: relative; }
+.list-christmas .chip:not(.chip-open)::before {
+  content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px;
+  border-radius: 50%; background: var(--white); box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.hero-birthday {
+  background-color: var(--ribbon); padding-top: calc(var(--safe-t)) !important; gap: 10px;
+  background-image:
+    radial-gradient(circle at 15% 25%, #FFC94A 0 3px, transparent 4px),
+    radial-gradient(circle at 65% 55%, #FFFFFF 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 40% 85%, #5B3FD6 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 88% 20%, #0E8A6A 0 2px, transparent 3px);
+  background-size: 70px 70px, 54px 54px, 88px 88px, 62px 62px;
+}
+.hero-birthday .top-sub { color: #3A1712; font-weight: 800; }
+.bunting { display: block; width: calc(100% + 36px); height: 40px; margin: 0 -18px -6px; }
+.party-row { display: flex; align-items: flex-end; gap: 4px; }
+.party-count { flex: 1; min-width: 0; background: var(--white); border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 4px 0 var(--night); align-self: center; }
+.party-count b { font-family: var(--head); font-weight: 700; font-size: 26px; line-height: 1.05; color: var(--grape); }
+.party-count span { font-size: 13px; font-weight: 800; }
+.party-row .boxy { margin: 0 -8px -10px -14px; flex-shrink: 0; }
+.list-birthday .seg button[aria-pressed="true"] { background: var(--grape); }
+
+.hero-anytime {
+  background-color: var(--grape);
+  background-image: radial-gradient(circle at 25% 35%, rgba(255,255,255,.55) 0 1.5px, transparent 2.5px), radial-gradient(circle at 80% 70%, rgba(255,201,74,.8) 0 2px, transparent 3px);
+  background-size: 66px 66px, 92px 92px;
+}
+.hero-anytime .top-sub { color: #E4DEFA; }
+body[data-theme="christmas"] .sheet-grip { background: var(--holly); }

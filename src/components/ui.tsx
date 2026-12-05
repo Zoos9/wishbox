@@ -6,9 +6,12 @@ import { initial } from '../lib';
 
 export type BoxyMood = 'happy' | 'shy' | 'peek' | 'wow' | 'sleep';
 
-export function Boxy({ size = 120, mood = 'happy', bounce = false, label }: {
-  size?: number; mood?: BoxyMood; bounce?: boolean; label?: string;
+export type BoxyOutfit = 'none' | 'santa' | 'party';
+
+export function Boxy({ size = 120, mood = 'happy', bounce = false, label, outfit = 'none' }: {
+  size?: number; mood?: BoxyMood; bounce?: boolean; label?: string; outfit?: BoxyOutfit;
 }) {
+  const dressed = outfit !== 'none';
   const eyes = (() => {
     switch (mood) {
       case 'shy':
@@ -56,12 +59,14 @@ export function Boxy({ size = 120, mood = 'happy', bounce = false, label }: {
   return (
     <svg
       className={'boxy' + (bounce ? ' boxy-bounce' : '') + (mood === 'peek' ? ' boxy-peek' : '')}
-      width={size} height={size} viewBox="0 0 120 120"
+      width={size} height={size} viewBox={dressed ? '-8 -14 136 134' : '0 0 120 120'}
       role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}
     >
       <g className="boxy-lid">
-        <path d="M60 30 C44 10 30 22 44 30 Z" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" strokeLinejoin="round" />
-        <path d="M60 30 C76 10 90 22 76 30 Z" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" strokeLinejoin="round" />
+        {!dressed && <>
+          <path d="M60 30 C44 10 30 22 44 30 Z" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M60 30 C76 10 90 22 76 30 Z" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" strokeLinejoin="round" />
+        </>}
         <rect x="16" y="30" width="88" height="22" rx="10" fill="#FF8A78" stroke="#1E1838" strokeWidth="3" />
       </g>
       <rect x="22" y="48" width="76" height="58" rx="14" fill="#FF6B57" stroke="#1E1838" strokeWidth="3" />
@@ -70,7 +75,49 @@ export function Boxy({ size = 120, mood = 'happy', bounce = false, label }: {
       {eyes}
       {mouth}
       {mood !== 'shy' && <><circle cx="32" cy="84" r="4" fill="#FFB3A8" /><circle cx="88" cy="84" r="4" fill="#FFB3A8" /></>}
+      {outfit === 'santa' && <><SantaHat /><Holly /></>}
+      {outfit === 'party' && <PartyHat />}
     </svg>
+  );
+}
+
+function SantaHat() {
+  return (
+    <g className="boxy-lid">
+      <path d="M24 32 C28 8 56 -2 80 4 C94 8 104 16 106 30 L96 32 Z" fill="#D93A3A" stroke="#1E1838" strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="106" cy="32" r="8" fill="#FFFFFF" stroke="#1E1838" strokeWidth="3" />
+      <rect x="14" y="24" width="90" height="15" rx="7.5" fill="#FFFFFF" stroke="#1E1838" strokeWidth="3" />
+    </g>
+  );
+}
+
+function Holly() {
+  return (
+    <g>
+      <g transform="translate(0 2)">
+        <path d="M30 58 C24 52 22 62 28 66 C26 60 32 58 30 58 Z" fill="#1F7A4D" stroke="#1E1838" strokeWidth="2" />
+        <path d="M30 58 C38 52 40 62 34 66 C36 60 30 58 30 58 Z" fill="#1F7A4D" stroke="#1E1838" strokeWidth="2" />
+        <circle cx="30" cy="60" r="3.2" fill="#D93A3A" stroke="#1E1838" strokeWidth="1.5" />
+      </g>
+    </g>
+  );
+}
+
+function PartyHat() {
+  return (
+    <g>
+      <g className="boxy-lid">
+        <path d="M42 32 L62 -8 L82 32 Z" fill="#5B3FD6" />
+        <path d="M48 20 L76 20 M54 8 L70 8" stroke="#FFC94A" strokeWidth="5" />
+        <path d="M42 32 L62 -8 L82 32 Z" fill="none" stroke="#1E1838" strokeWidth="3" strokeLinejoin="round" />
+        <circle cx="62" cy="-9" r="6" fill="#FFC94A" stroke="#1E1838" strokeWidth="3" />
+      </g>
+      <rect x="4" y="44" width="6" height="10" rx="2" fill="#5B3FD6" transform="rotate(-20 7 49)" />
+      <rect x="108" y="56" width="6" height="10" rx="2" fill="#FFC94A" transform="rotate(25 111 61)" />
+      <circle cx="12" cy="18" r="3.5" fill="#0E8A6A" />
+      <circle cx="106" cy="8" r="3.5" fill="#FF6B57" />
+      <rect x="96" y="96" width="6" height="10" rx="2" fill="#0E8A6A" transform="rotate(40 99 101)" />
+    </g>
   );
 }
 

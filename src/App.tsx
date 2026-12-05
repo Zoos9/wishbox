@@ -14,6 +14,7 @@ import { Family } from './screens/Family';
 import { AddKid, KidSettings } from './screens/Kids';
 import { GroupGift } from './screens/GroupGift';
 import { Install, isStandalone } from './screens/Install';
+import { appTheme } from './theme';
 
 const KID_LINK = 'wishbox-pending-kid-link';
 
@@ -21,6 +22,9 @@ export function App() {
   const route = useRoute();
   const { session, authReady, me, data, noFamily, error, toastMsg, reload, switchFamily, toast } = useStore();
   const [kidMsg, setKidMsg] = useState<string | null>(null);
+
+  // The whole app dresses up for the season (Christmas in December).
+  useEffect(() => { document.body.dataset.theme = appTheme(); }, [route]);
 
   // Remember invite links across the sign-in step.
   useEffect(() => {
