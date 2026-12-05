@@ -71,6 +71,7 @@ export function shortDate(d: Date): string {
 export function ageOn(iso: string | null, when = new Date()): number | null {
   if (!iso) return null;
   const [y, m, d] = iso.split('-').map(Number);
+  if (y === 2000) return null; // year not given
   let age = when.getFullYear() - y;
   if (when.getMonth() + 1 < m || (when.getMonth() + 1 === m && when.getDate() < d)) age--;
   return age;

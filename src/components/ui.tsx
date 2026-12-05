@@ -232,3 +232,43 @@ export function ColorPick({ value, onChange }: { value: string; onChange: (c: st
     </div>
   );
 }
+
+// ---------- birthday: month + day (year optional, for kids' ages) ----------
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** Year used when only month and day are known (a leap year, so Feb 29 works). */
+export const NO_YEAR = 2000;
+
+export function BirthdayPicker({ value, onChange, withYear = false, disabled }: {
+  value: string | null; onChange: (iso: string) => void; withYear?: boolean; disabled?: boolean;
+}) {
+  const [y, m, d] = value ? value.split('-').map(Number) : [NO_YEAR, 0, 0];
+  const set = (yy: number, mm: number, dd: number) => {
+    if (!mm || !dd) { onChange(''); return; }
+    const max = new Date(yy, mm, 0).getDate();
+    const day = Math.min(dd, max);
+    onChange(`${String(yy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+  };
+  const thisYear = new Date().getFullYear();
+  return (
+    <div className="row">
+      <select className="input grow" disabled={disabled} aria-label="Birthday month" value={m || ''}
+        onChange={(e) => set(y, Number(e.target.value), d || 1)}>
+        <option value="">Month</option>
+        {MONTHS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
+      </select>
+      <select className="input" style={{ width: 92 }} disabled={disabled} aria-label="Birthday day" value={d || ''}
+        onChange={(e) => set(y, m || 1, Number(e.target.value))}>
+        <option value="">Day</option>
+        {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+      </select>
+      {withYear && (
+        <select className="input" style={{ width: 104 }} disabled={disabled} aria-label="Birth year (optional)" value={y === NO_YEAR ? '' : y}
+          onChange={(e) => set(Number(e.target.value) || NO_YEAR, m, d)}>
+          <option value="">Year</option>
+          {Array.from({ length: 25 }, (_, i) => thisYear - i).map((yy) => <option key={yy} value={yy}>{yy}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}

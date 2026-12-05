@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, ColorPick, Header, Icon, Nav, Sheet } from '../components/ui';
+import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, Sheet } from '../components/ui';
 import { back, go } from '../lib';
 
 export function inviteUrl(code: string) {
@@ -73,10 +73,10 @@ export function Family() {
             <input className="input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <div className="field"><span className="label">Colour</span><ColorPick value={color} onChange={setColor} /></div>
-          <label className="field">
+          <div className="field">
             <span className="label">Birthday</span>
-            <input className="input" type="date" value={birthday ?? ''} onChange={(e) => setBirthday(e.target.value)} />
-          </label>
+            <BirthdayPicker value={birthday ?? ''} onChange={setBirthday} />
+          </div>
           <span className="hint">Your username: <b>{me.username ?? session!.user.email}</b></span>
           {dirty && <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={saveProfile}>Save</button>}
         </section>
@@ -101,7 +101,7 @@ export function Family() {
         {isAdmin && link && (
           <section className="card list">
             <h2 style={{ fontSize: 20 }}>Invite the family</h2>
-            <p className="hint">Send this link to family. They open it, type their email and the code we send them, and they're in.</p>
+            <p className="hint">Send this link to family. They open it, pick a username and a 6-digit PIN, and they're in. No email needed.</p>
             <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" style={{ fontSize: 13 }} />
             <div className="row">
               <button className="btn btn-primary grow" onClick={shareInvite}><Icon name="share" /> Share link</button>

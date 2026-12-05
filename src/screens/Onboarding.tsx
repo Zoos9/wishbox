@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Boxy, ColorPick, SWATCHES } from '../components/ui';
+import { BirthdayPicker, Boxy, ColorPick, SWATCHES } from '../components/ui';
 import { pendingInvite, setPendingInvite } from './SignIn';
 
 /** First run: what should the family call you? */
@@ -42,11 +42,11 @@ export function NameStep() {
           <span className="label">Your colour</span>
           <ColorPick value={color} onChange={setColor} />
         </div>
-        <label className="field">
+        <div className="field">
           <span className="label">Birthday (optional)</span>
-          <input className="input" type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} />
+          <BirthdayPicker value={birthday} onChange={setBirthday} />
           <span className="hint">So the family gets a heads-up before it.</span>
-        </label>
+        </div>
         {err && <div className="error" role="alert">{err}</div>}
         <button className="btn btn-primary btn-block" disabled={busy || !name.trim()}>Next</button>
       </form>

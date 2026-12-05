@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, ColorPick, Header, Icon, Nav } from '../components/ui';
+import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav } from '../components/ui';
 import { back, go, possessive } from '../lib';
 
 export function AddKid() {
@@ -45,9 +45,10 @@ export function AddKid() {
         <label className="field"><span className="label">Name</span>
           <input className="input" required maxLength={40} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Leo" />
         </label>
-        <label className="field"><span className="label">Birthday</span>
-          <input className="input" type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} />
-        </label>
+        <div className="field"><span className="label">Birthday</span>
+          <BirthdayPicker value={birthday} onChange={setBirthday} withYear />
+          <span className="hint">Year is optional; it shows their age.</span>
+        </div>
         <div className="field"><span className="label">Colour</span><ColorPick value={color} onChange={setColor} /></div>
         <div className="field">
           <span className="label">Who manages {possessive(shown)} list</span>
@@ -105,7 +106,7 @@ export function KidSettings({ kidId }: { kidId: string }) {
         {!iManage && <p className="hint">Only {possessive(kid.name)} managers can change this.</p>}
         <section className="card list">
           <label className="field"><span className="label">Name</span><input className="input" maxLength={40} disabled={!iManage} value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label className="field"><span className="label">Birthday</span><input className="input" type="date" disabled={!iManage} value={birthday ?? ''} onChange={(e) => setBirthday(e.target.value)} /></label>
+          <div className="field"><span className="label">Birthday</span><BirthdayPicker value={birthday ?? ''} onChange={setBirthday} withYear disabled={!iManage} /></div>
           {iManage && <div className="field"><span className="label">Colour</span><ColorPick value={color} onChange={setColor} /></div>}
           {iManage && (
             <button className="btn btn-primary" disabled={busy || !name.trim()}
@@ -143,7 +144,7 @@ export function KidSettings({ kidId }: { kidId: string }) {
               <p className="hint">{kid.name} has a login now. The surprise shield is on for {possessive(kid.name)} list: {kid.name} can't see claims, and you still can.</p>
             ) : link ? (
               <>
-                <p className="hint">Open this link on <b>{possessive(kid.name)} phone</b> and sign in with {possessive(kid.name)} email. The list becomes theirs, and Boxy starts hiding claims from them.</p>
+                <p className="hint">Open this link on <b>{possessive(kid.name)} phone</b>. {kid.name} picks a username and PIN, the list becomes theirs, and Boxy starts hiding claims from them.</p>
                 <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} style={{ fontSize: 13 }} aria-label="Login link" />
                 <button className="btn btn-primary" onClick={async () => {
                   if (navigator.share) { try { await navigator.share({ title: 'Wishbox', url: link }); return; } catch { /* cancelled */ } }
