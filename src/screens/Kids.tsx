@@ -145,7 +145,7 @@ export function KidSettings({ kidId }: { kidId: string }) {
             ) : link ? (
               <>
                 <p className="hint">Open this link on <b>{possessive(kid.name)} phone</b>. {kid.name} picks a username and PIN, the list becomes theirs, and Boxy starts hiding claims from them.</p>
-                <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} style={{ fontSize: 13 }} aria-label="Login link" />
+                <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} style={{ fontSize: 14 }} aria-label="Login link" />
                 <button className="btn btn-primary" onClick={async () => {
                   if (navigator.share) { try { await navigator.share({ title: 'Wishbox', url: link }); return; } catch { /* cancelled */ } }
                   await navigator.clipboard.writeText(link); toast('Copied');

@@ -36,7 +36,7 @@ export function Events() {
                   <Avatar name={p.name} color={p.color} size={40} />
                   <div className="grow">
                     <b>{p.isMe ? 'Your' : possessive(p.name)} birthday{age != null && p.kind === 'k' ? ` · turns ${age}` : ''}</b>
-                    <div className="hint" style={{ fontSize: 13 }}>{shortDate(when)}</div>
+                    <div className="hint" style={{ fontSize: 14 }}>{shortDate(when)}</div>
                   </div>
                   <span className="pill-count">{days === 0 ? 'Today!' : days === 1 ? 'Tomorrow' : `${days} days`}</span>
                 </a>

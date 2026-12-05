@@ -36,6 +36,8 @@ export function GroupGift({ itemId }: { itemId: string }) {
   const isOrganizer = group.organizer_id === uid;
   const pledged = members.filter((m) => m.status === 'in').reduce((n, m) => n + (m.amount ?? 0), 0);
   const goal = group.target_amount ?? item.price ?? null;
+  // What's left to cover, not counting my current share.
+  const rest = goal ? Math.max(0, Math.round((goal - pledged + (me?.status === 'in' ? me.amount ?? 0 : 0)) * 100) / 100) : 0;
   const pct = goal ? Math.min(100, Math.round((pledged / goal) * 100)) : 0;
   const memberIds = new Set(members.map((m) => m.user_id));
   // Never offer the person the gift is for (the server refuses anyway).
@@ -98,7 +100,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
                 <Avatar name={p?.display_name ?? '?'} color={p?.color ?? '#EEE'} size={38} />
                 <div className="grow">
                   <b>{nm}</b>
-                  <div className="hint" style={{ fontSize: 13 }}>
+                  <div className="hint" style={{ fontSize: 14 }}>
                     {m.user_id === group.organizer_id ? 'Organizer · buying it' : m.status === 'in' ? 'In' : m.status === 'out' ? 'Sitting this one out' : "Invited · hasn't answered"}
                   </div>
                 </div>
@@ -178,7 +180,15 @@ export function GroupGift({ itemId }: { itemId: string }) {
         <Sheet onClose={() => setAmount(null)} label="Your share">
           <h2>How much are you putting in?</h2>
           <p className="hint">Just so everyone can see the total. Nobody pays through Wishbox.</p>
-          <input className="input" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="$40 (or leave blank)" />
+          <div className="seg">
+            {[20, 50].map((n) => (
+              <button key={n} type="button" aria-pressed={amount === String(n)} onClick={() => setAmount(String(n))}>${n}</button>
+            ))}
+            {rest > 0 && (
+              <button type="button" aria-pressed={amount === String(rest)} onClick={() => setAmount(String(rest))}>The rest ({money(rest)})</button>
+            )}
+          </div>
+          <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Or type an amount, e.g. $35" aria-label="Amount" />
           <button className="btn btn-primary btn-block" disabled={busy}
             onClick={() => { const n = amount.trim() ? Number(amount.replace(/[^0-9.]/g, '')) : null; setAmount(null); setMine({ amount: n != null && !Number.isNaN(n) ? n : null, status: 'in' }); }}>
             Save

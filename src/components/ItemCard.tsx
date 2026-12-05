@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Item } from '../types';
 import { useStore } from '../store';
 import { itemState, money } from '../lib';
-import { Chip, Hearts, Thumb } from './ui';
+import { Chip, Hearts, Thumb, TopWish } from './ui';
 
 const TINTS = ['#FFE3DE', '#D5F5EA', '#EDE8FF', '#FFF1C9', '#E0F0FF'];
 export function tintFor(id: string) {
@@ -32,8 +32,8 @@ export function ClaimStatus({ item }: { item: Item }) {
   return <Chip tone={c.status === 'bought' ? 'bought' : 'planned'}>{c.status === 'bought' ? 'Bought' : 'Planned'} by {who}</Chip>;
 }
 
-export function ItemCard({ item, onClick, footer, showStatus }: {
-  item: Item; onClick?: () => void; footer?: ReactNode; showStatus: boolean;
+export function ItemCard({ item, onClick, footer, showStatus, highlight }: {
+  item: Item; onClick?: () => void; footer?: ReactNode; showStatus: boolean; highlight?: boolean;
 }) {
   const meta = [item.store, item.price != null ? money(item.price) + (item.quantity > 1 ? ' each' : '') : null].filter(Boolean).join(' · ');
   const body = (
@@ -43,7 +43,8 @@ export function ItemCard({ item, onClick, footer, showStatus }: {
         <span className="item-title">{item.title}</span>
         <span className="item-meta">
           {meta && <span>{meta}</span>}
-          <Hearts n={item.hearts} />
+          {/* Givers just see a "Top wish" tag; hearts are for the list owner. */}
+          {showStatus ? (item.hearts === 3 && <TopWish />) : <Hearts n={item.hearts} />}
           {item.quantity > 1 && <span className="pill-count">×{item.quantity}</span>}
         </span>
         {item.note && <span className="item-note">"{item.note}"</span>}
@@ -52,7 +53,8 @@ export function ItemCard({ item, onClick, footer, showStatus }: {
       </div>
     </>
   );
+  const cls = 'item' + (item.deleted_at ? ' gone' : '') + (highlight ? ' item-new' : '');
   return onClick
-    ? <button type="button" className={'item' + (item.deleted_at ? ' gone' : '')} onClick={onClick}>{body}</button>
-    : <div className={'item' + (item.deleted_at ? ' gone' : '')}>{body}</div>;
+    ? <button type="button" className={cls} onClick={onClick} id={'item-' + item.id}>{body}</button>
+    : <div className={cls} id={'item-' + item.id}>{body}</div>;
 }

@@ -3,6 +3,7 @@ import { supabase } from '../supabase';
 import { must, useStore } from '../store';
 import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, Sheet } from '../components/ui';
 import { back, go } from '../lib';
+import { copySigninPass } from '../pass';
 
 export function inviteUrl(code: string) {
   return `${window.location.origin}${import.meta.env.BASE_URL}#/join/${code}`;
@@ -64,7 +65,20 @@ export function Family() {
   return (
     <>
       <main className="screen">
-        <Header title={data.family.name} sub="You and your family" onBack={() => back()} />
+        <Header title="Me & family" sub={data.family.name} onBack={() => back()} />
+        {isAdmin && link && (
+          <section className="card list">
+            <h2 style={{ fontSize: 20 }}>Invite the family</h2>
+            <p className="hint">Send this link to family. They open it, pick a username and a 6-digit PIN, and they're in. No email needed.</p>
+            <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" style={{ fontSize: 14 }} />
+            <div className="row">
+              <button className="btn btn-primary grow" onClick={shareInvite}><Icon name="share" /> Share link</button>
+              <button className="btn btn-white" onClick={async () => { await navigator.clipboard.writeText(link); toast('Copied'); }} aria-label="Copy link"><Icon name="copy" /></button>
+            </div>
+            <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={newLink}>Make a new link (stops the old one)</button>
+          </section>
+        )}
+
 
         <section className="card list">
           <h2 style={{ fontSize: 20 }}>You</h2>
@@ -77,7 +91,7 @@ export function Family() {
             <span className="label">Birthday</span>
             <BirthdayPicker value={birthday ?? ''} onChange={setBirthday} />
           </div>
-          <span className="hint">Your username: <b>{me.username ?? session!.user.email}</b></span>
+          <span className="hint">Your username: <b>{me.username ?? session!.user.email}</b> · <button type="button" className="link-btn inline" onClick={() => setPinFor({ id: uid, name: 'you' })}>Change my PIN</button></span>
           {dirty && <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={saveProfile}>Save</button>}
         </section>
 
@@ -98,19 +112,6 @@ export function Family() {
           </section>
         )}
 
-        {isAdmin && link && (
-          <section className="card list">
-            <h2 style={{ fontSize: 20 }}>Invite the family</h2>
-            <p className="hint">Send this link to family. They open it, pick a username and a 6-digit PIN, and they're in. No email needed.</p>
-            <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" style={{ fontSize: 13 }} />
-            <div className="row">
-              <button className="btn btn-primary grow" onClick={shareInvite}><Icon name="share" /> Share link</button>
-              <button className="btn btn-white" onClick={async () => { await navigator.clipboard.writeText(link); toast('Copied'); }} aria-label="Copy link"><Icon name="copy" /></button>
-            </div>
-            <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={newLink}>Make a new link (stops the old one)</button>
-          </section>
-        )}
-
         <section className="card">
           <div className="section-head" style={{ marginBottom: 6 }}><h2 style={{ fontSize: 20 }}>Grown-ups</h2><span>{data.members.length}</span></div>
           {data.members.map((m) => {
@@ -119,7 +120,7 @@ export function Family() {
             return (
               <div key={m.user_id} className="member-row">
                 <Avatar name={nm} color={p?.color ?? '#EEE'} size={38} />
-                <div className="grow"><b>{nm}{m.user_id === uid ? ' (you)' : ''}</b>{m.role === 'admin' && <div className="hint" style={{ fontSize: 13 }}>Can invite people</div>}</div>
+                <div className="grow"><b>{nm}{m.user_id === uid ? ' (you)' : ''}</b>{m.role === 'admin' && <div className="hint" style={{ fontSize: 14 }}>Can invite people</div>}</div>
                 {isAdmin && m.user_id !== uid && (
                   <>
                     <button className="link-btn" onClick={() => setPinFor({ id: m.user_id, name: nm })}>Reset PIN</button>
@@ -136,7 +137,7 @@ export function Family() {
           {kids.map((k) => (
             <a key={k.key} href={`#/k/${k.id}`} className="member-row" style={{ textDecoration: 'none', color: 'inherit' }}>
               <Avatar name={k.name} color={k.color} size={38} />
-              <div className="grow"><b>{k.name}</b>{k.managed && <div className="hint" style={{ fontSize: 13 }}>You manage this list</div>}</div>
+              <div className="grow"><b>{k.name}</b>{k.managed && <div className="hint" style={{ fontSize: 14 }}>You manage this list</div>}</div>
               <Icon name="back" style={{ transform: 'rotate(180deg)' }} />
             </a>
           ))}
@@ -156,7 +157,7 @@ export function Family() {
         )}
 
         <button className="btn btn-white btn-block" onClick={() => setPinFor({ id: uid, name: 'you' })}>Change my PIN</button>
-        <a className="btn btn-white btn-block" href="#/install"><Icon name="phone" /> Put Wishbox on your home screen</a>
+        <a className="btn btn-white btn-block" href="#/install" onClick={() => copySigninPass()}><Icon name="phone" /> Put Wishbox on your home screen</a>
         <button className="btn btn-white btn-block" onClick={async () => { await supabase.auth.signOut(); go(''); }}><Icon name="out" /> Sign out</button>
         <p className="hint center">Wishbox · made for the {data.family.name.replace(/^the\s+/i, '')}</p>
       </main>

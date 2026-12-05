@@ -14,7 +14,7 @@ import { Events } from './screens/Events';
 import { Family } from './screens/Family';
 import { AddKid, KidSettings } from './screens/Kids';
 import { GroupGift } from './screens/GroupGift';
-import { Install, isStandalone } from './screens/Install';
+import { Install } from './screens/Install';
 import { appTheme } from './theme';
 
 const KID_LINK = 'wishbox-pending-kid-link';
@@ -135,28 +135,6 @@ export function App() {
       {screen}
       {kidMsg && <div className="toast" role="status" onClick={() => setKidMsg(null)}>{kidMsg}</div>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
-      <InstallNudge />
     </>
-  );
-}
-
-/** First visit in a phone browser: offer the home-screen guide once. */
-function InstallNudge() {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const mobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
-    if (mobile && !isStandalone() && !localStorage.getItem('wishbox-install-seen')) {
-      const t = setTimeout(() => setShow(true), 2500);
-      return () => clearTimeout(t);
-    }
-  }, []);
-  if (!show || window.location.hash.includes('install')) return null;
-  return (
-    <div className="toast" style={{ display: 'flex', gap: 10, alignItems: 'center', bottom: 'calc(96px + var(--safe-b))' }}>
-      <span>Add Wishbox to your home screen?</span>
-      <button className="btn btn-small btn-ribbon" onClick={() => { setShow(false); go('install'); }}>Show me</button>
-      <button className="link-btn" style={{ color: '#D9D3F2' }} aria-label="Not now"
-        onClick={() => { localStorage.setItem('wishbox-install-seen', '1'); setShow(false); }}>✕</button>
-    </div>
   );
 }

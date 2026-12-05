@@ -52,11 +52,12 @@ export function Shopping() {
         <div className="top"><div className="top-text"><h1>My shopping</h1></div></div>
 
         {total > 0 && (
-          <div className="seg" aria-label="Summary">
-            <span className="chip chip-partial" style={{ fontSize: 13 }}>{total} {total === 1 ? 'gift' : 'gifts'} claimed</span>
-            {toBuy > 0 && <span className="chip chip-planned" style={{ fontSize: 13 }}>{toBuy} still to buy</span>}
-            {toWrap > 0 && <span className="chip chip-bought" style={{ fontSize: 13 }}>{toWrap} to wrap</span>}
-          </div>
+          <p className="shop-summary">
+            {total} {total === 1 ? 'gift' : 'gifts'} claimed
+            {toBuy > 0 && <> · <b>{toBuy} still to buy</b></>}
+            {toWrap > 0 && <> · <b>{toWrap} to wrap</b></>}
+            {toBuy === 0 && toWrap === 0 && <> · all done!</>}
+          </p>
         )}
 
         {invites.map((m) => {
@@ -106,14 +107,27 @@ export function Shopping() {
                     <div className="item-body">
                       <span className="item-title">{it.title}{c.quantity > 1 ? ` ×${c.quantity}` : ''}</span>
                       <span className="item-meta">{money(it.price)}</span>
-                      <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-                        {it.deleted_at ? <Chip tone="gone">Removed</Chip>
-                          : c.status === 'planned' ? <Chip tone="planned">Planned</Chip>
-                            : <Chip tone="bought">Bought{c.wrapped ? ' · wrapped' : ''}</Chip>}
-                        {c.status === 'planned'
-                          ? <button className="btn btn-small btn-primary" onClick={() => update(c, { status: 'bought' }, 'Bought! Nice.')}>Mark bought</button>
-                          : !c.wrapped && <button className="btn btn-small btn-white" onClick={() => update(c, { wrapped: true }, 'Wrapped!')}><Icon name="gift" size={16} /> Wrapped</button>}
-                      </div>
+                      {it.deleted_at ? <Chip tone="gone">Removed from the list</Chip> : (
+                        <div className="tracker" role="radiogroup" aria-label="Progress">
+                          {(['planned', 'bought', 'wrapped'] as const).map((step, i) => {
+                            const at = c.wrapped ? 2 : c.status === 'bought' ? 1 : 0;
+                            return (
+                              <button key={step} type="button" role="radio" aria-checked={at === i} className={i <= at ? 'done' : ''}
+                                onClick={() => at !== i && update(c,
+                                  step === 'planned' ? { status: 'planned', wrapped: false } : step === 'bought' ? { status: 'bought', wrapped: false } : { status: 'bought', wrapped: true },
+                                  step === 'planned' ? 'Back to planned' : step === 'bought' ? 'Bought! Nice.' : 'Wrapped!')}>
+                                {i <= at && <Icon name="check" size={14} stroke={3} />}
+                                {step === 'planned' ? 'Planned' : step === 'bought' ? 'Bought' : 'Wrapped'}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {it.url && !it.deleted_at && (
+                        <a className="store-link" href={it.url} target="_blank" rel="noopener noreferrer">
+                          Open on {it.store || 'the store'} <Icon name="ext" size={16} />
+                        </a>
+                      )}
                     </div>
                   </div>
                 );

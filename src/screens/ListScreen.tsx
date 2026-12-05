@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { Avatar, Boxy, Empty, Header, Icon, Nav } from '../components/ui';
 import { ItemCard } from '../components/ItemCard';
 import { ClaimSheet } from './ClaimSheet';
-import { ageOn, back, go, itemState, nextBirthday, possessive, shortDate } from '../lib';
+import { ageOn, back, go, itemState, nextBirthday, possessive, queryParam, shortDate } from '../lib';
 import type { Item, Occasion } from '../types';
 import { Balloons, Bunting } from '../components/Festive';
 import { daysToBirthday, listTheme } from '../theme';
@@ -15,8 +15,18 @@ const BIRTHDAY_SHOW_DAYS = 60;
 
 export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const { data, people, session } = useStore();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(() => {
+    const f = queryParam('for');
+    return f === 'christmas' || f === 'birthday' ? f : 'all';
+  });
   const [claiming, setClaiming] = useState<Item | null>(null);
+  // Just added a wish: scroll to it and make it glow.
+  const [fresh] = useState(() => queryParam('new'));
+  useEffect(() => {
+    if (!fresh) return;
+    const t = setTimeout(() => document.getElementById('item-' + fresh)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+    return () => clearTimeout(t);
+  }, [fresh]);
   if (!data) return null;
   const uid = session!.user.id;
   const person = people.find((p) => p.kind === kind && p.id === id);
@@ -47,9 +57,13 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
     }
   });
 
+  // On someone else's list: what's still up for grabs first, taken ones folded away.
+  const open = shown.filter((i) => !itemState(data, i, uid).full || itemState(data, i, uid).mine);
+  const taken = shown.filter((i) => !open.includes(i));
+
   const filters: [Filter, string][] = mine
     ? [['all', `All ${all.length}`], ['christmas', 'Christmas'], ['birthday', 'Birthday'], ['anytime', 'Anytime']]
-    : [['all', `All ${all.length}`], ['open', `Up for grabs ${all.filter((i) => !itemState(data, i, uid).full).length}`], ['cheap', 'Under $30'],
+    : [['all', `All ${all.length}`], ['cheap', 'Under $30'],
       ...(['christmas', 'birthday'] as const).filter((o) => all.some((i) => i.occasion === o))
         .map((o): [Filter, string] => [o, o === 'christmas' ? 'Christmas' : 'Birthday'])];
 
@@ -124,11 +138,13 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
         </div>
         {theme === 'christmas' && <div className="cane-strip" aria-hidden="true" />}
 
-        <div className="seg" role="group" aria-label="Filter">
-          {filters.map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
-          ))}
-        </div>
+        {(all.length >= 5 || filter !== 'all') && (
+          <div className="seg seg-scroll" role="group" aria-label="Filter">
+            {filters.map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
+            ))}
+          </div>
+        )}
 
         {canEdit && (
           <div className="row">
@@ -147,13 +163,40 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           </Empty>
         ) : shown.length === 0 ? (
           <p className="hint center">Nothing here with that filter.</p>
-        ) : (
+        ) : mine ? (
           <div className="list">
             {shown.map((item) => (
-              <ItemCard key={item.id} item={item} showStatus={showStatus}
-                onClick={() => (canEdit && mine ? go('edit/' + item.id) : setClaiming(item))} />
+              <ItemCard key={item.id} item={item} showStatus={false} highlight={item.id === fresh}
+                onClick={() => go('edit/' + item.id)} />
             ))}
           </div>
+        ) : (
+          <>
+            {open.length > 0 ? (
+              <div className="list">
+                {open.map((item) => (
+                  <ItemCard key={item.id} item={item} showStatus={showStatus} highlight={item.id === fresh}
+                    onClick={() => setClaiming(item)}
+                    footer={<span className="claim-pill">{itemState(data, item, uid).mine ? 'Yours · change' : 'Claim'}</span>} />
+                ))}
+              </div>
+            ) : (
+              <div className="card row" style={{ alignItems: 'center' }}>
+                <Boxy size={54} mood="happy" />
+                <p className="hint grow">Everything here is taken. Nice work, family! Check back if {person.name} adds more.</p>
+              </div>
+            )}
+            {taken.length > 0 && (
+              <details className="taken">
+                <summary>Already taken ({taken.length})</summary>
+                <div className="list">
+                  {taken.map((item) => (
+                    <ItemCard key={item.id} item={item} showStatus={showStatus} onClick={() => setClaiming(item)} />
+                  ))}
+                </div>
+              </details>
+            )}
+          </>
         )}
         {mine && all.length > 0 && <p className="hint center">Tap a wish to edit it · hearts = how much you want it</p>}
         {kind === 'k' && person.managed && (
@@ -163,7 +206,8 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           </a>
         )}
       </main>
-      <Nav active={mine && kind === 'u' ? 'me' : 'home'} />
+      <Nav active={mine && kind === 'u' ? 'me' : 'home'}
+        add={mine ? 'add' : kind === 'k' && person.managed ? `add?kid=${id}` : null} />
       {claiming && <ClaimSheet item={claiming} onClose={() => setClaiming(null)} canEdit={canEdit} />}
     </>
   );

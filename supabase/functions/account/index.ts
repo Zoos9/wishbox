@@ -1,8 +1,12 @@
-// Accounts without email. Two actions:
+// Accounts without email. Actions:
 //   signup:    { action, username, pin, displayName, inviteCode?, kidCode? }
 //              Creates the login and joins the family from the invite link.
 //   reset_pin: { action, userId, pin }  (caller must be a family admin who
 //              shares a family with that person)
+//   make_pass: { action }  (signed in) -> { code, username }: a one-time
+//              sign-in pass, valid 30 minutes, for the iPhone home-screen app
+//   use_pass:  { action, code } -> { token_hash, username }: trade the pass
+//              for a magic-link token the app verifies with verifyOtp
 // Deployed with --no-verify-jwt because signup happens before sign-in;
 // reset_pin checks the caller's token itself.
 
@@ -23,6 +27,10 @@ const admin = createClient(URL_, SERVICE, { auth: { persistSession: false, autoR
 const loginEmail = (username: string) => `${username}@users.wishbox.invalid`;
 const USERNAME = /^[a-z0-9][a-z0-9._-]{2,19}$/;
 const PIN = /^\d{6}$/;
+async function sha256(s: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 const COLORS = ['#FFC94A', '#FFB3A8', '#D5F5EA', '#EDE8FF', '#FFF1C9', '#BDE3FF', '#FFD6EC', '#E3F5B8'];
 
 Deno.serve(async (req) => {
@@ -100,6 +108,40 @@ Deno.serve(async (req) => {
     const { error } = await admin.auth.admin.updateUserById(target, { password: pin });
     if (error) return json({ error: error.message }, 400);
     return json({ ok: true });
+  }
+
+  if (body.action === 'make_pass') {
+    const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const { data: who } = await admin.auth.getUser(token);
+    const caller = who?.user?.id;
+    if (!caller) return json({ error: 'Sign in first' }, 401);
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const code = [...bytes].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+    // Old passes for this person stop working.
+    await admin.from('signin_passes').delete().eq('user_id', caller);
+    const { error } = await admin.from('signin_passes').insert({
+      code_hash: await sha256(code), user_id: caller, expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+    });
+    if (error) return json({ error: error.message }, 400);
+    const { data: prof } = await admin.from('profiles').select('username').eq('id', caller).maybeSingle();
+    return json({ code, username: prof?.username ?? null });
+  }
+
+  if (body.action === 'use_pass') {
+    const code = String(body.code ?? '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{16}$/.test(code)) return json({ error: 'That sign-in pass is not valid.' }, 400);
+    // Delete-and-return makes it one-time even if two taps race.
+    const { data: rows } = await admin.from('signin_passes').delete()
+      .eq('code_hash', await sha256(code)).gt('expires_at', new Date().toISOString()).select('user_id');
+    const uid = rows?.[0]?.user_id;
+    if (!uid) return json({ error: 'That sign-in pass has expired. Sign in with your username and PIN.' }, 400);
+    const { data: u } = await admin.auth.admin.getUserById(uid);
+    const email = u?.user?.email;
+    if (!email) return json({ error: 'Account not found' }, 400);
+    const { data: link, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+    if (error || !link?.properties?.hashed_token) return json({ error: error?.message ?? 'Could not sign in' }, 400);
+    const { data: prof } = await admin.from('profiles').select('username').eq('id', uid).maybeSingle();
+    return json({ token_hash: link.properties.hashed_token, username: prof?.username ?? null });
   }
 
   return json({ error: 'Unknown action' }, 400);

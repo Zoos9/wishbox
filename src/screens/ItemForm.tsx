@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Boxy, Hearts, Icon, Thumb } from '../components/ui';
+import { Boxy, Icon, Thumb, WantPicker } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { back, findUrl, go, queryParam, storeFromUrl, titleFromUrl } from '../lib';
 import type { Item, Occasion } from '../types';
@@ -46,13 +46,18 @@ export function ItemForm({ editId }: { editId?: string }) {
   const [found, setFound] = useState<'yes' | 'partial' | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [more, setMore] = useState(!!editing);
+  const [added, setAdded] = useState(0);
   const lastLooked = useRef(editing?.url ?? '');
+  // New wishes start with one box: a link, or an idea in words.
+  const [entry, setEntry] = useState(() => (editing ? '' : queryParam('url') ?? ''));
 
   async function lookUp(raw: string) {
     const link = findUrl(raw);
     if (!link || link === lastLooked.current) return;
     lastLooked.current = link;
     setUrl(link);
+    setEntry(link);
     const guessStore = storeFromUrl(link);
     const guessTitle = titleFromUrl(link);
     if (!store) setStore(guessStore);
@@ -76,7 +81,7 @@ export function ItemForm({ editId }: { editId?: string }) {
 
   // Shared into the app (Android share sheet) or opened with ?url=
   useEffect(() => {
-    if (!editing && url) lookUp(url);
+    if (!editing && url && findUrl(url)) lookUp(url);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -90,7 +95,21 @@ export function ItemForm({ editId }: { editId?: string }) {
     }
   }
 
-  async function save(e: React.FormEvent) {
+  function onEntry(v: string) {
+    setEntry(v);
+    const link = findUrl(v);
+    if (link) return; // looked up on paste / blur
+    // Typing an idea: that's the wish's name.
+    if (url) { setUrl(''); setImage(null); setFound(null); setStore(''); lastLooked.current = ''; }
+    setTitle(v.slice(0, 200));
+  }
+
+  function reset() {
+    setEntry(''); setUrl(''); setTitle(''); setPrice(''); setImage(null); setStore('');
+    setHearts(2); setQty(1); setNote(''); setFound(null); lastLooked.current = '';
+  }
+
+  async function save(e: React.FormEvent, again = false) {
     e.preventDefault();
     if (!data) return;
     setBusy(true);
@@ -113,14 +132,27 @@ export function ItemForm({ editId }: { editId?: string }) {
         toast('Saved');
       } else {
         const kid = target.startsWith('k:') ? target.slice(2) : null;
-        must(await supabase.from('items').insert({
+        const row = must(await supabase.from('items').insert({
           ...fields,
           family_id: data.family.id,
           owner_id: kid ? null : uid,
           kid_id: kid,
           created_by: uid,
-        }));
+        }).select('id').single()) as { id: string };
+        await reload();
+        if (again) {
+          toast(`Added "${fields.title.slice(0, 40)}". Next one!`);
+          setAdded((n) => n + 1);
+          reset();
+          window.scrollTo(0, 0);
+          setBusy(false);
+          return;
+        }
         toast('Added! Boxy is on it.');
+        // Land on the list it went to, with the new wish glowing.
+        const listPath = kid && kid !== myKid?.id ? 'k/' + kid : 'me';
+        window.location.replace(window.location.pathname + '#/' + listPath + '?new=' + row.id);
+        return;
       }
       await reload();
       back(target === 'me' ? 'me' : 'k/' + target.slice(2));
@@ -158,112 +190,136 @@ export function ItemForm({ editId }: { editId?: string }) {
         <span style={{ width: 56 }} />
       </div>
 
-      <form onSubmit={save} className="list" style={{ gap: 14 }}>
-        <div className="field">
-          <span className="label">Paste a link from any store</span>
-          <div className="row">
-            <input className="input grow" type="url" inputMode="url" value={url} placeholder="https://…"
-              onChange={(e) => setUrl(e.target.value)} onBlur={(e) => lookUp(e.target.value)}
-              onPaste={(e) => { const t = e.clipboardData.getData('text'); if (findUrl(t)) { e.preventDefault(); lookUp(t); } }}
-              aria-label="Link" />
-            {'clipboard' in navigator && 'readText' in navigator.clipboard && (
-              <button type="button" className="btn btn-soft" onClick={pasteFromClipboard}>Paste</button>
-            )}
-          </div>
-          <span className="hint">No link? Just type an idea below, like "something for the garden".</span>
-          {!editing && (
-            <button type="button" className="link-btn" style={{ alignSelf: 'flex-start', padding: 0 }}
-              onClick={() => go(target.startsWith('k:') ? 'import?kid=' + target.slice(2) : 'import')}>
-              Got a whole wish list or lots of links? Import them all at once
-            </button>
-          )}
-        </div>
-
-        {(looking || found) && (
-          <div className="card row" style={{ alignItems: 'center' }}>
-            {looking ? <Boxy size={56} mood="peek" bounce /> : <Thumb src={image} tint={tintFor(url || 'x')} size={64} />}
-            <div className="grow">
-              <b>{looking ? 'Boxy is looking at the page…' : found === 'yes' ? 'Found it!' : 'Got the link'}</b>
-              <p className="hint">{looking ? 'One sec.' : found === 'yes' ? 'Check the details, especially the price if it is on sale, and tap anything to fix it.' : "That store didn't share its details, so fill in the name and price."}</p>
-            </div>
-            {image && !looking && (
-              <button type="button" className="icon-btn" aria-label="Remove photo" onClick={() => setImage(null)}><Icon name="close" /></button>
-            )}
-          </div>
-        )}
-
-        <label className="field">
-          <span className="label">What is it?</span>
-          <input className="input" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Polaroid Go camera" />
-        </label>
-
-        <div className="row">
-          <label className="field grow">
-            <span className="label">Price</span>
-            <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="$" />
-          </label>
-          <label className="field grow">
-            <span className="label">Store</span>
-            <input className="input" maxLength={60} value={store} onChange={(e) => setStore(e.target.value)} placeholder="Any store" />
-          </label>
-        </div>
-
-        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div className="field">
-            <span className="label">How much?</span>
-            <Hearts n={hearts} onChange={setHearts} />
-          </div>
-          <div className="field">
-            <span className="label">How many?</span>
-            <span className="stepper">
-              <button type="button" aria-label="Fewer" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
-              <span>{qty}</span>
-              <button type="button" aria-label="More" onClick={() => setQty(Math.min(99, qty + 1))}>+</button>
-            </span>
-          </div>
-        </div>
-
-        <label className="field">
-          <span className="label">Note for gifters</span>
-          <textarea className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="The white one, not pink. Size M." />
-        </label>
-
-        <div className="field">
-          <span className="label">For</span>
-          <div className="seg" role="radiogroup" aria-label="Occasion">
-            {(['christmas', 'birthday', 'anytime'] as Occasion[]).map((o) => (
-              <button key={o} type="button" role="radio" aria-checked={occasion === o} onClick={() => setOccasion(o)}>
-                {o[0].toUpperCase() + o.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-
+      <form onSubmit={(e) => save(e)} className="list" style={{ gap: 16 }}>
         {!editing && managedKids.length > (myKid ? 1 : 0) && (
           <div className="field">
-            <span className="label">Add to</span>
+            <span className="label">This wish is for</span>
             <div className="seg" role="radiogroup" aria-label="Whose list">
-              {!myKid && <button type="button" role="radio" aria-checked={target === 'me'} onClick={() => setTarget('me')}>My list</button>}
+              {!myKid && <button type="button" role="radio" aria-checked={target === 'me'} onClick={() => setTarget('me')}>Me</button>}
               {managedKids.map((k) => (
                 <button key={k.key} type="button" role="radio" aria-checked={target === k.key} onClick={() => setTarget(k.key)}>
-                  {k.name}'s list
+                  {k.key === myKid?.key ? 'Me' : k.name}
                 </button>
               ))}
             </div>
           </div>
         )}
 
+        {editing ? (
+          <>
+            <label className="field">
+              <span className="label">Link</span>
+              <input className="input" type="url" inputMode="url" value={url} placeholder="https://…"
+                onChange={(e) => setUrl(e.target.value)} onBlur={(e) => lookUp(e.target.value)} />
+            </label>
+            <label className="field">
+              <span className="label">What is it?</span>
+              <input className="input" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+          </>
+        ) : (
+          <div className="field">
+            <span className="label">Paste a link, or type an idea</span>
+            <div className="row">
+              <input className="input grow" value={entry} placeholder="e.g. a link, or “cosy slippers, size 9”"
+                autoCapitalize="sentences" maxLength={600}
+                onChange={(e) => onEntry(e.target.value)} onBlur={(e) => lookUp(e.target.value)}
+                onPaste={(e) => { const t = e.clipboardData.getData('text'); if (findUrl(t)) { e.preventDefault(); lookUp(t); } }}
+                aria-label="Link or idea" />
+              {'clipboard' in navigator && 'readText' in navigator.clipboard && (
+                <button type="button" className="btn btn-soft" onClick={pasteFromClipboard}>Paste</button>
+              )}
+            </div>
+            {!url && (
+              <button type="button" className="link-btn" style={{ alignSelf: 'flex-start', padding: 0 }}
+                onClick={() => go(target.startsWith('k:') ? 'import?kid=' + target.slice(2) : 'import')}>
+                Got a whole wish list or lots of links? Import them all at once
+              </button>
+            )}
+          </div>
+        )}
+
+        {!editing && url && (
+          <div className="card list" style={{ gap: 10 }}>
+            <div className="row" style={{ alignItems: 'center' }}>
+              {looking ? <Boxy size={56} mood="peek" bounce /> : <Thumb src={image} tint={tintFor(url || 'x')} size={64} />}
+              <div className="grow">
+                <b>{looking ? 'Boxy is looking at the page…' : found === 'yes' ? 'Found it!' : 'Got the link'}</b>
+                <p className="hint">{looking ? 'One sec.' : found === 'yes' ? 'Check the name and price (sale prices change).' : "That store didn't share its details, so add the name and price."}</p>
+              </div>
+              {image && !looking && (
+                <button type="button" className="icon-btn" aria-label="Remove photo" onClick={() => setImage(null)}><Icon name="close" /></button>
+              )}
+            </div>
+            <label className="field">
+              <span className="label">Name</span>
+              <input className="input" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Polaroid Go camera" />
+            </label>
+            <label className="field">
+              <span className="label">Price</span>
+              <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="$" />
+            </label>
+          </div>
+        )}
+
+        <div className="field">
+          <span className="label">How much do you want it?</span>
+          <WantPicker n={hearts} onChange={setHearts} />
+        </div>
+
+        <details className="more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
+          <summary>More details: {[!url && 'price', 'store', 'how many', 'note', 'occasion'].filter(Boolean).join(', ')}</summary>
+          <div className="list" style={{ gap: 14, marginTop: 12 }}>
+            <div className="row">
+              {(editing || !url) && (
+                <label className="field grow">
+                  <span className="label">Price</span>
+                  <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="$" />
+                </label>
+              )}
+              <label className="field grow">
+                <span className="label">Store</span>
+                <input className="input" maxLength={60} value={store} onChange={(e) => setStore(e.target.value)} placeholder="Any store" />
+              </label>
+            </div>
+            <div className="field">
+              <span className="label">How many?</span>
+              <span className="stepper" style={{ alignSelf: 'flex-start' }}>
+                <button type="button" aria-label="Fewer" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
+                <span>{qty}</span>
+                <button type="button" aria-label="More" onClick={() => setQty(Math.min(99, qty + 1))}>+</button>
+              </span>
+            </div>
+            <label className="field">
+              <span className="label">Note for gifters</span>
+              <textarea className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. The white one, not pink. Size M." />
+            </label>
+            <div className="field">
+              <span className="label">For</span>
+              <div className="seg" role="radiogroup" aria-label="Occasion">
+                {(['christmas', 'birthday', 'anytime'] as Occasion[]).map((o) => (
+                  <button key={o} type="button" role="radio" aria-checked={occasion === o} onClick={() => setOccasion(o)}>
+                    {o[0].toUpperCase() + o.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </details>
+
         {err && <div className="error" role="alert">{err}</div>}
         <button className="btn btn-primary btn-block" disabled={busy || !title.trim()}>
-          {editing ? 'Save changes' : target === 'me' || target === myKid?.key ? 'Add to my wishes' : `Add to ${people.find((p) => p.key === target)?.name ?? ''}'s wishes`}
+          {editing ? 'Save changes' : `Add to ${target === 'me' || target === myKid?.key ? 'my list' : `${people.find((p) => p.key === target)?.name ?? ''}'s list`}`}
         </button>
+        {!editing && (
+          <button type="button" className="btn btn-white btn-block" disabled={busy || !title.trim()} onClick={(e) => save(e, true)}>
+            Add, then another{added > 0 ? ` (${added} added)` : ''}
+          </button>
+        )}
         {editing && (
           <button type="button" className="btn btn-danger btn-block" disabled={busy} onClick={remove}>
             <Icon name="trash" /> Remove from list
           </button>
-        )}
-        {!editing && (
-          <p className="hint center">Tip: on Android, tap Share in any store app and pick Wishbox. On iPhone, copy the link and tap Paste.</p>
         )}
       </form>
     </main>

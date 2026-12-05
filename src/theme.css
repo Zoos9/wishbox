@@ -86,7 +86,7 @@ body[data-theme="christmas"] .nav-tab.on { color: var(--pine); }
 .party-row { display: flex; align-items: flex-end; gap: 4px; }
 .party-count { flex: 1; min-width: 0; background: var(--white); border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 4px 0 var(--night); align-self: center; }
 .party-count b { font-family: var(--head); font-weight: 700; font-size: 26px; line-height: 1.05; color: var(--grape); }
-.party-count span { font-size: 13px; font-weight: 800; }
+.party-count span { font-size: 14px; font-weight: 800; }
 .party-row .boxy { margin: 0 -8px -10px -14px; flex-shrink: 0; }
 .list-birthday .seg button[aria-pressed="true"] { background: var(--grape); }
 

@@ -127,6 +127,8 @@ const paths: Record<string, ReactNode> = {
   family: <><circle cx="9" cy="8" r="3.5" /><circle cx="17" cy="9.5" r="2.5" /><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6" /><path d="M15 15.5c3 0 6 1.5 6 4.5" /></>,
   heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  home: <><path d="M4 11l8-7 8 7" /><path d="M6 9.5V19a1 1 0 0 0 1 1h3.5v-5h3v5H17a1 1 0 0 0 1-1V9.5" /></>,
+  ext: <><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
   bag: <><path d="M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
   calendar: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
   back: <path d="M15 5l-7 7 7 7" />,
@@ -168,6 +170,28 @@ export function Avatar({ name, color, size = 42 }: { name: string; color: string
       {initial(name)}
     </span>
   );
+}
+
+export const HEART_WORDS = ['Nice to have', 'Really want', 'Top wish!'];
+
+/** "How much do you want it?" as three word buttons. */
+export function WantPicker({ n, onChange }: { n: number; onChange: (n: number) => void }) {
+  return (
+    <div className="want" role="radiogroup" aria-label="How much do you want it?">
+      {[1, 2, 3].map((i) => (
+        <button key={i} type="button" role="radio" aria-checked={n === i} onClick={() => onChange(i)}>
+          <span className="want-hearts" aria-hidden="true">
+            {Array.from({ length: i }, (_, k) => <Icon key={k} name="heart" size={14} stroke={2.4} fill="currentColor" />)}
+          </span>
+          {HEART_WORDS[i - 1]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function TopWish() {
+  return <span className="top-wish"><Icon name="heart" size={13} stroke={2.6} fill="currentColor" /> Top wish</span>;
 }
 
 export function Hearts({ n, onChange, size = 14 }: { n: number; onChange?: (n: number) => void; size?: number }) {
@@ -228,6 +252,7 @@ export function Sheet({ onClose, children, label }: { onClose: () => void; child
     <div className="sheet-wrap" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" aria-hidden="true" />
+        <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}><Icon name="close" size={22} stroke={2.6} /></button>
         {children}
       </div>
     </div>
@@ -244,7 +269,12 @@ export function Empty({ mood = 'happy', title, children }: { mood?: BoxyMood; ti
   );
 }
 
-export function Nav({ active }: { active: 'home' | 'me' | 'shopping' | 'events' | '' }) {
+/**
+ * Bottom bar. `add` is where the big + goes: your own list by default, a kid's
+ * list when you're on a kid list you manage, and null hides it (on someone
+ * else's list, where "add" would be read as "add a gift for them").
+ */
+export function Nav({ active, add = 'add' }: { active: 'home' | 'me' | 'shopping' | 'events' | ''; add?: string | null }) {
   const tab = (key: typeof active, href: string, icon: string, label: string) => (
     <a href={'#/' + href} className={'nav-tab' + (active === key ? ' on' : '')} aria-current={active === key ? 'page' : undefined}>
       <Icon name={icon} size={24} />{label}
@@ -252,11 +282,13 @@ export function Nav({ active }: { active: 'home' | 'me' | 'shopping' | 'events' 
   );
   return (
     <nav className="nav" aria-label="Main">
-      {tab('home', '', 'family', 'Family')}
+      {tab('home', '', 'home', 'Home')}
       {tab('me', 'me', 'heart', 'My list')}
-      <button type="button" className="nav-add" aria-label="Add a wish" onClick={() => go('add')}>
-        <Icon name="plus" size={28} stroke={3} />
-      </button>
+      {add
+        ? <button type="button" className="nav-add" aria-label="Add a wish" onClick={() => go(add)}>
+            <Icon name="plus" size={28} stroke={3} />
+          </button>
+        : <span className="nav-add-gap" aria-hidden="true" />}
       {tab('shopping', 'shopping', 'bag', 'Shopping')}
       {tab('events', 'events', 'calendar', 'Events')}
     </nav>
@@ -273,7 +305,7 @@ export function ColorPick({ value, onChange }: { value: string; onChange: (c: st
   return (
     <div className="swatches" role="radiogroup" aria-label="Colour">
       {SWATCHES.map((c) => (
-        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={c}
+        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={'Colour ' + (SWATCHES.indexOf(c) + 1)}
           className={'swatch' + (value === c ? ' on' : '')} style={{ background: c }} onClick={() => onChange(c)} />
       ))}
     </div>
