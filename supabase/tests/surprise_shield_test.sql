@@ -249,6 +249,21 @@ begin
   perform wb_test.check(wb_test.fails($$insert into public.claims (item_id) select id from public.items where title = 'Mia slippers'$$),
     'nobody can claim a removed wish');
 
+  -------------------------------------------------------------------------
+  -- Logins: usernames can't be hijacked, PINs never readable
+  -------------------------------------------------------------------------
+  perform set_config('role', 'none', true);
+  update public.profiles set username = 'mia_test' where id = wb_test.id('mia');
+  perform wb_test.as_user('mia');
+  perform wb_test.check(wb_test.fails($$update public.profiles set username = 'someone_else' where id = auth.uid()$$),
+    'Mia cannot change her username (it is her login)');
+  perform wb_test.check(wb_test.fails('select encrypted_password from auth.users'),
+    'nobody can read login PINs');
+  perform wb_test.as_user('sarah');
+  update public.profiles set display_name = 'Hacked' where id = wb_test.id('mia');
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 0, 'Sarah cannot rename Mia');
+
   perform set_config('role', 'none', true);
   select n into v_n from wb_test.passed;
   raise notice 'SURPRISE SHIELD: % checks passed', v_n;

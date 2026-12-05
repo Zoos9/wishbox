@@ -15,7 +15,7 @@ and others chip in (no payments in the app).
 - `supabase/migrations/`: the database and its row-level security rules.
   The "surprise shield" lives in `can_see_claims_as()`: claims and group gifts
   are hidden by the server from the person the wish is for.
-- `supabase/tests/surprise_shield_test.sql`: 43 checks where family members try
+- `supabase/tests/surprise_shield_test.sql`: 46 checks where family members try
   to peek and must fail. Runs on every push (see `.github/workflows/deploy.yml`),
   and again against the live database after each deploy, always rolled back.
 - `supabase/functions/account/`: makes logins (username + PIN) and resets PINs.
