@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Boxy, Chip, Icon, Sheet } from '../components/ui';
-import { ClaimStatus, tintFor } from '../components/ItemCard';
-import { go, itemState, money } from '../lib';
+import { Boxy, Chip, Icon, Sheet, useConfirm } from '../components/ui';
+import { ClaimStatus, OccasionTag, tintFor } from '../components/ItemCard';
+import { friendly, go, itemState, money } from '../lib';
+import { giftForLabel } from '../needs';
 import type { Item } from '../types';
 
 export function confetti() {
@@ -11,7 +12,7 @@ export function confetti() {
   box.className = 'confetti';
   // At Christmas the confetti turns into snow, holly and gold.
   const colors = document.body.dataset.theme === 'christmas'
-    ? ['#FFFFFF', '#D93A3A', '#FFC94A', '#1F6B4F', '#FFFFFF']
+    ? ['#FFFFFF', '#D93A3A', '#FFC94A', '#1F6B4F', '#BFE3FF']
     : ['#5B3FD6', '#FF6B57', '#FFC94A', '#0E6B52', '#FFB3A8'];
   for (let i = 0; i < 36; i++) {
     const p = document.createElement('i');
@@ -26,7 +27,8 @@ export function confetti() {
 }
 
 export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: () => void; canEdit: boolean }) {
-  const { data, session, personFor, reload, toast, nameOf } = useStore();
+  const { data, people, session, personFor, reload, toast, nameOf } = useStore();
+  const [confirmEl, confirm] = useConfirm();
   const uid = session!.user.id;
   const st = data ? itemState(data, item, uid) : null;
   const [status, setStatus] = useState<'planned' | 'bought'>(st?.mine?.status ?? 'planned');
@@ -39,34 +41,47 @@ export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: ()
   const name = person?.name ?? 'them';
   const shielded = person?.shielded;
 
-  async function run(fn: () => Promise<void>, msg: string, party = false) {
+  async function run(fn: () => Promise<void | (() => Promise<void>)>, msg: string, party = false) {
     setBusy(true);
     setErr(null);
     try {
-      await fn();
+      const undo = await fn();
       await reload();
-      toast(msg);
+      toast(msg, undo ? { label: 'Undo', run: async () => { await undo(); await reload(); } } : undefined);
       if (party) confetti();
       onClose();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(friendly(e));
+      reload();
     } finally {
       setBusy(false);
     }
   }
 
+  const forWhat = giftForLabel(data, people, uid, item);
   const claim = (as: 'planned' | 'bought' = status) => run(async () => {
-    if (st.mine) must(await supabase.from('claims').update({ status: as, quantity: qty }).eq('id', st.mine.id));
-    else must(await supabase.from('claims').insert({ item_id: item.id, status: as, quantity: qty }));
-  }, st.mine ? 'Updated' : `Claimed! ${name} won't know.`, !st.mine);
+    if (st.mine) { must(await supabase.from('claims').update({ status: as, quantity: qty }).eq('id', st.mine.id)); return; }
+    const row = must(await supabase.from('claims').insert({ item_id: item.id, status: as, quantity: qty }).select('id').single()) as { id: string };
+    return async () => { await supabase.from('claims').delete().eq('id', row.id); };
+  }, st.mine ? 'Updated' : `Claimed${forWhat ? ' ' + forWhat : ''}! ${name} won't know.`, !st.mine);
   // Simple case: one of it and nobody's on it yet, so it's one tap.
   const quick = !st.mine && st.claims.length === 0 && item.quantity === 1;
 
   const unclaim = () => run(async () => {
-    must(await supabase.from('claims').delete().eq('id', st.mine!.id));
+    const old = st.mine!;
+    must(await supabase.from('claims').delete().eq('id', old.id));
+    return async () => { await supabase.from('claims').insert({ item_id: item.id, status: old.status, quantity: old.quantity }); };
   }, 'Unclaimed. It is up for grabs again.');
 
-  const startGroup = () => run(async () => {
+  const startGroup = async () => {
+    if (!(await confirm({
+      title: 'Start a group gift?',
+      body: `You'll organize it and buy it, and family can chip in. ${name} won't see it.`,
+      yes: 'Start it',
+    }))) return;
+    await startGroupNow();
+  };
+  const startGroupNow = () => run(async () => {
     const g = must(await supabase.from('gift_groups').insert({ item_id: item.id, target_amount: item.price }).select().single()) as { id: string };
     must(await supabase.from('gift_group_members').insert({ group_id: g.id, user_id: uid, status: 'in' }));
     setTimeout(() => go('group/' + item.id), 50);
@@ -76,6 +91,7 @@ export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: ()
   const takenByOthers = st.full && !st.mine && !(st.group);
 
   return (
+    <>
     <Sheet onClose={onClose} label={item.title}>
       <div className="big-img" style={{ background: item.image_url ? 'var(--white)' : tintFor(item.id) }}>
         {item.image_url ? <img src={item.image_url} alt="" referrerPolicy="no-referrer" /> : <Boxy size={110} mood="wow" />}
@@ -86,7 +102,10 @@ export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: ()
           {meta}
           {item.url && <>{meta && ' · '}<a href={item.url} target="_blank" rel="noopener noreferrer">Open on {item.store || 'the store'} <Icon name="ext" size={16} /></a></>}
         </span>
-        {item.quantity > 1 && <span className="hint">Wants {item.quantity}</span>}
+        <span className="row" style={{ gap: 8, alignItems: 'center' }}>
+          <OccasionTag occasion={item.occasion} />
+          {item.quantity > 1 && <span className="hint">Wants {item.quantity}</span>}
+        </span>
         {item.note && <p className="hint" style={{ fontStyle: 'italic' }}>{possessiveName(name)} note: "{item.note}"</p>}
       </div>
       {canEdit && (
@@ -155,13 +174,7 @@ export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: ()
             </>
           )}
           {st.mine && (
-            <div className="row">
-              <button className="btn btn-white grow" disabled={busy}
-                onClick={() => run(async () => { must(await supabase.from('claims').update({ wrapped: !st.mine!.wrapped }).eq('id', st.mine!.id)); }, st.mine!.wrapped ? 'Marked not wrapped' : 'Wrapped!')}>
-                <Icon name="gift" /> {st.mine.wrapped ? 'Unwrap' : 'Mark wrapped'}
-              </button>
-              <button className="btn btn-danger grow" disabled={busy} onClick={unclaim}>Unclaim</button>
-            </div>
+            <button className="btn btn-danger btn-block" disabled={busy} onClick={unclaim}>Unclaim</button>
           )}
           {!st.mine && st.claims.length === 0 && item.quantity === 1 && (
             <button type="button" className="option" disabled={busy} onClick={startGroup}>
@@ -176,6 +189,8 @@ export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: ()
       )}
       {shielded && <p className="hint center">This wish is on your own list, so Boxy keeps the claims secret.</p>}
     </Sheet>
+    {confirmEl}
+    </>
   );
 }
 

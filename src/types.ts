@@ -60,7 +60,6 @@ export interface Claim {
   user_id: string;
   status: 'planned' | 'bought';
   quantity: number;
-  wrapped: boolean;
   created_at: string;
   updated_at: string;
 }

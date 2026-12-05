@@ -33,9 +33,13 @@ interface Store {
   people: Person[];
   personFor: (item: Item) => Person | undefined;
   nameOf: (userId: string) => string;
-  toast: (msg: string) => void;
-  toastMsg: string | null;
+  /** Show a short message. With an action (e.g. Undo) it stays up a little longer. */
+  toast: (msg: string, action?: ToastAction) => void;
+  toastMsg: { msg: string; action?: ToastAction } | null;
+  dismissToast: () => void;
 }
+
+export interface ToastAction { label: string; run: () => void | Promise<void> }
 
 const Ctx = createContext<Store | null>(null);
 
@@ -62,14 +66,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [noFamily, setNoFamily] = useState(false);
   const [familyId, setFamilyId] = useState<string | null>(() => localStorage.getItem(FAMILY_KEY));
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<Store['toastMsg']>(null);
   const toastTimer = useRef<number>();
 
-  const toast = useCallback((msg: string) => {
-    setToastMsg(msg);
+  const toast = useCallback((msg: string, action?: ToastAction) => {
+    setToastMsg({ msg, action });
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastMsg(null), 2600);
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), action ? 5500 : 2600);
   }, []);
+  const dismissToast = useCallback(() => { window.clearTimeout(toastTimer.current); setToastMsg(null); }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -210,7 +215,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value: Store = {
     session, authReady, me, data, loading, error, noFamily, reload, switchFamily,
-    people, personFor, nameOf, toast, toastMsg,
+    people, personFor, nameOf, toast, toastMsg, dismissToast,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

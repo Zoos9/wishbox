@@ -5,6 +5,16 @@ import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, Sheet, useConfirm
 import { back, go } from '../lib';
 import { copySigninPass } from '../pass';
 
+const BIG_TEXT = 'wishbox-big-text';
+export function bigText(): boolean {
+  try { return localStorage.getItem(BIG_TEXT) === '1'; } catch { return false; }
+}
+/** Bigger text for everyone who finds the app small: scales the whole page a little. */
+export function setBigText(on: boolean) {
+  try { if (on) localStorage.setItem(BIG_TEXT, '1'); else localStorage.removeItem(BIG_TEXT); } catch { /* private mode */ }
+  document.documentElement.classList.toggle('big-text', on);
+}
+
 export function inviteUrl(code: string) {
   return `${window.location.origin}${import.meta.env.BASE_URL}#/join/${code}`;
 }
@@ -19,6 +29,7 @@ export function Family() {
   const [busy, setBusy] = useState(false);
   const [pinFor, setPinFor] = useState<{ id: string; name: string } | null>(null);
   const [famName, setFamName] = useState(data?.family.name ?? '');
+  const [big, setBig] = useState(bigText());
   if (!data || !me) return null;
   const uid = session!.user.id;
   const isAdmin = data.members.some((m) => m.user_id === uid && m.role === 'admin');
@@ -155,7 +166,11 @@ export function Family() {
           </section>
         )}
 
-        <button className="btn btn-white btn-block" onClick={() => setPinFor({ id: uid, name: 'you' })}>Change my PIN</button>
+        <button type="button" className="option" role="switch" aria-checked={big} onClick={() => { setBig(!big); setBigText(!big); }}>
+          <span className="option-icon"><Icon name="text" /></span>
+          <span className="grow"><b>Bigger text</b><small>Makes everything in Wishbox a bit larger</small></span>
+          <span className={'switch' + (big ? ' on' : '')} aria-hidden="true"><i /></span>
+        </button>
         <a className="btn btn-white btn-block" href="#/install" onClick={() => copySigninPass()}><Icon name="phone" /> Put Wishbox on your home screen</a>
         <button className="btn btn-white btn-block" onClick={async () => { await supabase.auth.signOut(); go(''); }}><Icon name="out" /> Sign out</button>
         <p className="hint center">Wishbox · made for the {data.family.name.replace(/^the\s+/i, '')}</p>
@@ -165,6 +180,7 @@ export function Family() {
       {memberFor && (
         <Sheet onClose={() => setMemberFor(null)} label={memberFor.name}>
           <h2>{memberFor.name}</h2>
+          <p className="hint">Signs in as <b className="username">{data.profiles[memberFor.id]?.username ?? '(no username)'}</b>. Tell them if they forget it.</p>
           <button className="btn btn-white btn-block" onClick={() => { setPinFor(memberFor); setMemberFor(null); }}>Set a new PIN for {memberFor.name}</button>
           <p className="hint">Forgot their PIN? Set a new one and tell them.</p>
           <button className="btn btn-danger btn-block" onClick={() => { const m = memberFor; setMemberFor(null); removeMember(m.id, m.name); }}>Remove from the family</button>

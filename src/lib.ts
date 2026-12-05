@@ -142,3 +142,10 @@ export function itemState(data: FamilyData, item: Item, me: string): ItemState {
   };
 }
 
+
+/** Turns a server error into words for people. */
+export function friendly(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/already_taken/i.test(msg)) return 'Someone just grabbed this. Pick another!';
+  return msg;
+}

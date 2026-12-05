@@ -2,7 +2,7 @@
 -- It creates six pretend family members, has them try to peek at claims on
 -- their own lists, and then deliberately stops with an error so that NOTHING
 -- is saved. Success looks like:
---   ERROR: ALL GOOD - SURPRISE SHIELD: 46 checks passed (rolled back)
+--   ERROR: ALL GOOD - SURPRISE SHIELD: 48 checks passed (rolled back)
 -- Any other error names the check that failed.
 
 drop schema if exists wb_test cascade;
@@ -108,7 +108,7 @@ begin
 
   -- Wishes
   perform wb_test.as_user('mia');
-  insert into public.items (family_id, owner_id, title, price) values (v_family, wb_test.id('mia'), 'Mia camera', 89.99);
+  insert into public.items (family_id, owner_id, title, price, quantity) values (v_family, wb_test.id('mia'), 'Mia camera', 89.99, 2);
   insert into public.items (family_id, owner_id, title) values (v_family, wb_test.id('mia'), 'Mia slippers');
   perform wb_test.as_user('adam');
   insert into public.items (family_id, owner_id, title) values (v_family, wb_test.id('adam'), 'Adam orchid');
@@ -137,6 +137,12 @@ begin
     'Adam sees claims on Mia''s list');
   perform wb_test.check(wb_test.rows('select * from public.gift_group_members') = 2,
     'Adam sees the group gift members for Mia''s camera');
+  -- No double-ups: a fully taken wish can't be claimed again
+  perform wb_test.check(wb_test.fails($$insert into public.claims (item_id) select id from public.items where title = 'Mia camera'$$),
+    'Adam cannot claim Mia''s camera once both are taken');
+  perform wb_test.as_user('sarah');
+  perform wb_test.check(wb_test.fails($$insert into public.gift_groups (item_id) select id from public.items where title = 'Leo dino set'$$),
+    'Sarah cannot start a group gift on a wish Jo already bought');
 
   -------------------------------------------------------------------------
   -- PEEK ATTEMPTS: all must come back empty or fail

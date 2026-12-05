@@ -22,7 +22,7 @@ const KID_LINK = 'wishbox-pending-kid-link';
 
 export function App() {
   const route = useRoute();
-  const { session, authReady, me, data, noFamily, error, toastMsg, reload, switchFamily, toast } = useStore();
+  const { session, authReady, me, data, noFamily, error, toastMsg, dismissToast, reload, switchFamily, toast } = useStore();
   const [kidMsg, setKidMsg] = useState<string | null>(null);
 
   // The whole app dresses up for the season (Christmas in December).
@@ -54,8 +54,13 @@ export function App() {
     if (!session || !me?.display_name || !data || !code) return;
     setPendingInvite(null);
     supabase.rpc('join_family', { p_code: code }).then(({ data: fid, error: err }) => {
-      if (err) toast(err.message);
-      else { switchFamily(fid as string); toast('Joined!'); go(''); }
+      if (err) { toast(err.message); return; }
+      const fam = data.families.find((f) => f.id === fid);
+      // Opening the invite link again when you're already in: say so, don't jump around.
+      if (fam) { toast(`You're already in ${fam.name}`); if (fid !== data.family.id) switchFamily(fid as string); return; }
+      switchFamily(fid as string);
+      toast('Joined!');
+      go('');
     });
   }, [session, me, data, switchFamily, toast]);
 
@@ -137,7 +142,14 @@ export function App() {
     <>
       {screen}
       {kidMsg && <div className="toast" role="status" onClick={() => setKidMsg(null)}>{kidMsg}</div>}
-      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      {toastMsg && (
+        <div className={'toast' + (toastMsg.action ? ' toast-action' : '')} role="status">
+          <span>{toastMsg.msg}</span>
+          {toastMsg.action && (
+            <button type="button" onClick={() => { const a = toastMsg.action!; dismissToast(); a.run(); }}>{toastMsg.action.label}</button>
+          )}
+        </div>
+      )}
     </>
   );
 }

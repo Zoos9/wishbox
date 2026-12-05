@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { Avatar, Boxy, Icon, Nav, Thumb } from '../components/ui';
+import { Avatar, BirthdayPicker, Boxy, Icon, Nav, Thumb } from '../components/ui';
+import { supabase } from '../supabase';
 import { tintFor } from '../components/ItemCard';
 import { StringLights, ThemeBadge } from '../components/Festive';
 import { appTheme, listTheme } from '../theme';
@@ -11,10 +12,41 @@ import { inviteUrl } from './Family';
 import type { Person } from '../types';
 
 const INSTALL_SEEN = 'wishbox-install-seen';
+const BDAY_ASKED = 'wishbox-birthday-asked';
+
+/** One-time question for people who joined before Wishbox asked for birthdays. */
+function BirthdayCard({ onDone }: { onDone: () => void }) {
+  const { me, reload, toast } = useStore();
+  const [bday, setBday] = useState('');
+  const [busy, setBusy] = useState(false);
+  const done = () => { localStorage.setItem(BDAY_ASKED, '1'); onDone(); };
+  return (
+    <div className="card list bday-ask">
+      <div className="row" style={{ alignItems: 'center' }}>
+        <Boxy size={48} outfit="party" />
+        <b className="grow">When's your birthday? Family will know when to start shopping.</b>
+        <button className="icon-btn close-x" aria-label="Not now" onClick={done}><Icon name="close" size={20} stroke={2.6} /></button>
+      </div>
+      <BirthdayPicker value={bday} onChange={setBday} />
+      {bday && (
+        <button className="btn btn-primary btn-block" disabled={busy} onClick={async () => {
+          setBusy(true);
+          const { error } = await supabase.from('profiles').update({ birthday: bday }).eq('id', me!.id);
+          setBusy(false);
+          if (error) { toast(error.message); return; }
+          await reload();
+          toast('Saved. Happy early birthday!');
+          done();
+        }}>Save my birthday</button>
+      )}
+    </div>
+  );
+}
 
 export function Home() {
-  const { data, me, people, session, toast } = useStore();
+  const { data, me, people, session, toast, personFor } = useStore();
   const [installCard, setInstallCard] = useState(() => isMobile() && !isStandalone() && !localStorage.getItem(INSTALL_SEEN));
+  const [askBday, setAskBday] = useState(() => !localStorage.getItem(BDAY_ASKED));
   if (!data || !me) return null;
   const uid = session!.user.id;
   const live = data.items.filter((i) => !i.deleted_at);
@@ -23,11 +55,28 @@ export function Home() {
   const { others, needs, covered, bdayCards, xDays, xmasSoon, xCovered } = giftPlan(data, people, uid);
 
   const xmas = appTheme() === 'christmas';
+  // Group gifts someone asked me to chip in on, still unanswered.
+  const invites = data.groupMembers.filter((m) => m.user_id === uid && m.status === 'invited').flatMap((m) => {
+    const g = data.groups.find((x) => x.id === m.group_id);
+    const it = g && data.items.find((i) => i.id === g.item_id);
+    return g && it ? [{ m, g, it }] : [];
+  });
+  // Needs grouped by occasion: each birthday on its own, then Christmas.
+  const needGroups: { key: string; occasion: string; title: string; needs: typeof needs }[] = [];
+  for (const n of needs) {
+    const key = n.occasion === 'birthday' ? 'b:' + n.person.key : 'xmas';
+    let grp = needGroups.find((x) => x.key === key);
+    if (!grp) {
+      grp = { key, occasion: n.occasion, title: n.occasion === 'birthday' ? `${possessive(n.person.name)} birthday · ${n.days === 0 ? 'today' : `in ${n.days} ${n.days === 1 ? 'day' : 'days'}`}` : `Christmas · in ${n.days} ${n.days === 1 ? 'day' : 'days'}`, needs: [] };
+      needGroups.push(grp);
+    }
+    grp.needs.push(n);
+  }
   const myCount = live.filter((i) => i.owner_id === uid).length;
   const ordered = [...people].sort((a, b) => Number(a.isMe) - Number(b.isMe));
 
   const sub = (p: Person) => {
-    if (p.isMe) return 'You';
+    if (p.isMe) return 'Your list';
     if (p.kind === 'k') {
       const age = ageOn(p.birthday);
       return (age != null ? `Age ${age}` : 'Kid') + (p.managed ? ' · you manage' : '');
@@ -89,10 +138,21 @@ export function Home() {
               <a key={o.key} className={'occasion occasion-' + o.tone} href={o.href ? o.href : undefined}>
                 <span className="occasion-num"><b>{o.days}</b><small>{o.unit}</small></span>
                 <span className="occasion-text"><b>{o.title}</b><small>{o.sub}</small></span>
+                <Icon name="back" size={18} style={{ transform: 'rotate(180deg)', flexShrink: 0, opacity: 0.7 }} />
               </a>
             ))}
           </div>
         )}
+
+        {invites.map(({ m, g, it }) => (
+          <a key={m.group_id} className="note-card invite-ask" href={'#/group/' + it.id}>
+            <Icon name="users" size={26} />
+            <span className="grow"><b>{data.profiles[g.organizer_id]?.display_name ?? 'Someone'}</b> asked you to chip in on "{it.title}" for {personFor(it)?.name ?? 'someone'}.</span>
+            <span className="btn btn-small btn-primary">Answer</span>
+          </a>
+        ))}
+
+        {askBday && !me.birthday && !installCard && !people.some((p) => p.kind === 'k' && p.isMe) && <BirthdayCard onDone={() => setAskBday(false)} />}
 
         {installCard && (
           <div className="note-card install-card">
@@ -114,25 +174,30 @@ export function Home() {
         {needs.length > 0 && (
           <section className="list" style={{ gap: 10 }}>
             <div className="section-head"><h2>Still need a gift from you</h2><span>{needs.length}</span></div>
-            {needs.map((n) => {
-              const p = n.person;
-              const when = n.occasion === 'birthday'
-                ? `Birthday ${shortDate(nextBirthday(p.birthday)!)}`
-                : 'Christmas';
-              const extra = itemsOf(p).length === 0 ? 'no wishes yet'
-                : n.open.length === 0 ? 'everything is taken, ask around'
-                  : `${n.open.length} open ${n.open.length === 1 ? 'wish' : 'wishes'}`;
-              return (
-                <a key={p.key} className="need" href={`#/${p.kind === 'u' ? 'p' : 'k'}/${p.id}?for=${n.occasion}`}>
-                  <Avatar name={p.name} color={p.color} size={44} />
-                  <span className="need-text"><b>{p.name}</b><small>{when} · {extra}</small></span>
-                  <span className="need-thumbs" aria-hidden="true">
-                    {n.open.slice(0, 3).map((i) => <Thumb key={i.id} src={i.image_url} tint={tintFor(i.id)} size={36} title={i.title} />)}
-                  </span>
-                  <Icon name="back" size={20} style={{ transform: 'rotate(180deg)', flexShrink: 0, color: 'var(--muted)' }} />
-                </a>
-              );
-            })}
+            {needGroups.map((grp) => (
+              <div key={grp.key} className="list" style={{ gap: 8 }}>
+                {needGroups.length > 1 && <h3 className={'occ-head occ-head-' + grp.occasion}>{grp.title}</h3>}
+                {grp.needs.map((n) => {
+                  const p = n.person;
+                  const when = n.occasion === 'birthday'
+                    ? `Birthday ${shortDate(nextBirthday(p.birthday)!)}`
+                    : 'Christmas';
+                  const extra = itemsOf(p).length === 0 ? 'no wishes yet'
+                    : n.open.length === 0 ? 'everything is taken, ask around'
+                      : `${n.open.length} open ${n.open.length === 1 ? 'wish' : 'wishes'}`;
+                  return (
+                    <a key={p.key} className="need" href={`#/${p.kind === 'u' ? 'p' : 'k'}/${p.id}?for=${n.occasion}`}>
+                      <Avatar name={p.name} color={p.color} size={44} />
+                      <span className="need-text"><b>{p.name}</b><small>{needGroups.length > 1 ? extra : `${when} · ${extra}`}</small></span>
+                      <span className="need-thumbs" aria-hidden="true">
+                        {n.open.slice(0, 3).map((i) => <Thumb key={i.id} src={i.image_url} tint={tintFor(i.id)} size={36} title={i.title} />)}
+                      </span>
+                      <Icon name="back" size={20} style={{ transform: 'rotate(180deg)', flexShrink: 0, color: 'var(--muted)' }} />
+                    </a>
+                  );
+                })}
+              </div>
+            ))}
             {needs.some((n) => n.open.length > 0) && (
               <a className="btn btn-primary btn-block" href="#/finder">
                 <Icon name="gift" /> Pick gifts for {needs.length === 1 ? needs[0].person.name : 'everyone'}
@@ -174,9 +239,11 @@ export function Home() {
             const pct = items.length ? Math.round(((items.length - open) / items.length) * 100) : 0;
             return (
               <a key={p.key} className="person" href={p.isMe && p.kind === 'u' ? '#/me' : `#/${p.kind === 'u' ? 'p' : 'k'}/${p.id}`}>
-                {!p.isMe && <ThemeBadge theme={listTheme(p)} />}
                 <div className="person-top">
-                  <Avatar name={p.name} color={p.color} />
+                  <span className="avatar-wrap">
+                    <Avatar name={p.name} color={p.color} />
+                    {!p.isMe && <ThemeBadge theme={listTheme(p)} />}
+                  </span>
                   <span style={{ minWidth: 0 }}><b>{p.isMe ? 'You' : p.name}</b><small>{sub(p)}</small></span>
                 </div>
                 <span className="person-count">
@@ -185,7 +252,7 @@ export function Home() {
                 </span>
                 {showClaims
                   ? <div className="bar"><div style={{ width: pct + '%' }} /></div>
-                  : <div className="bar" style={{ background: 'repeating-linear-gradient(45deg,#EDE8FF 0 6px,#F6F3FF 6px 12px)' }} />}
+                  : <span className="shield-bar"><Icon name="eyeOff" size={14} /> Shield on</span>}
               </a>
             );
           })}

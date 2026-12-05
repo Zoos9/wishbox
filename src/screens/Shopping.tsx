@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
-import { Avatar, Chip, Empty, Icon, Nav, Thumb } from '../components/ui';
+import { Avatar, Boxy, Chip, Empty, Header, Icon, Nav, Thumb } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { ClaimSheet } from './ClaimSheet';
 import { go, money } from '../lib';
@@ -10,18 +10,22 @@ import type { Claim, Item } from '../types';
 export function Shopping() {
   const { data, session, personFor, reload, toast } = useStore();
   const [open, setOpen] = useState<Item | null>(null);
+  const [view, setView] = useState<'todo' | 'done'>('todo');
   if (!data) return null;
   const uid = session!.user.id;
   const byId = new Map(data.items.map((i) => [i.id, i]));
   const mine = data.claims.filter((c) => c.user_id === uid && byId.has(c.item_id));
   const myGroups = data.groups.filter((g) =>
-    g.organizer_id === uid || data.groupMembers.some((m) => m.group_id === g.id && m.user_id === uid && m.status !== 'out'));
+    g.organizer_id === uid || data.groupMembers.some((m) => m.group_id === g.id && m.user_id === uid && m.status === 'in'));
   const invites = data.groupMembers.filter((m) => m.user_id === uid && m.status === 'invited');
 
   const removed = mine.filter((c) => byId.get(c.item_id)!.deleted_at);
   const toBuy = mine.filter((c) => c.status === 'planned' && !byId.get(c.item_id)!.deleted_at).length
     + myGroups.filter((g) => g.organizer_id === uid && g.status === 'open').length;
-  const toWrap = mine.filter((c) => c.status === 'bought' && !c.wrapped).length;
+  // A gift is "done" once it's bought (a group gift: once the organizer marks it bought).
+  const claimDone = (c: Claim) => c.status === 'bought' || !!byId.get(c.item_id)!.deleted_at;
+  const groupDone = (g: (typeof myGroups)[number]) => g.status === 'bought' || g.organizer_id !== uid;
+  const doneCount = mine.filter(claimDone).length + myGroups.filter(groupDone).length;
 
   // group by recipient
   const groups = new Map<string, { name: string; color: string; claims: Claim[]; giftGroups: typeof myGroups }>();
@@ -31,14 +35,16 @@ export function Shopping() {
     if (!groups.has(key)) groups.set(key, { name: p?.name ?? 'Someone', color: p?.color ?? '#EEE', claims: [], giftGroups: [] });
     return groups.get(key)!;
   };
-  for (const c of mine) bucket(byId.get(c.item_id)!).claims.push(c);
-  for (const g of myGroups) { const it = byId.get(g.item_id); if (it) bucket(it).giftGroups.push(g); }
+  const wantDone = view === 'done';
+  for (const c of mine) if (claimDone(c) === wantDone) bucket(byId.get(c.item_id)!).claims.push(c);
+  for (const g of myGroups) { const it = byId.get(g.item_id); if (it && groupDone(g) === wantDone) bucket(it).giftGroups.push(g); }
 
   async function update(c: Claim, patch: Partial<Claim>, msg: string) {
+    const before = { status: c.status };
     try {
       must(await supabase.from('claims').update(patch).eq('id', c.id));
       await reload();
-      toast(msg);
+      toast(msg, { label: 'Undo', run: async () => { await supabase.from('claims').update(before).eq('id', c.id); await reload(); } });
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
     }
@@ -49,15 +55,20 @@ export function Shopping() {
   return (
     <>
       <main className="screen">
-        <div className="top"><div className="top-text"><h1>My shopping</h1></div></div>
+        <Header title="My shopping" />
+
+        {total > 0 && toBuy === 0 && (
+          <div className="all-done">
+            <Boxy size={84} mood="happy" bounce outfit={document.body.dataset.theme === 'christmas' ? 'santa' : 'none'} />
+            <div><h2>All done!</h2><p className="hint">Every gift you claimed is bought. Boxy is impressed.</p></div>
+          </div>
+        )}
 
         {total > 0 && (
-          <p className="shop-summary">
-            {total} {total === 1 ? 'gift' : 'gifts'} claimed
-            {toBuy > 0 && <> · <b>{toBuy} still to buy</b></>}
-            {toWrap > 0 && <> · <b>{toWrap} to wrap</b></>}
-            {toBuy === 0 && toWrap === 0 && <> · all done!</>}
-          </p>
+          <div className="seg" role="group" aria-label="Show">
+            <button type="button" aria-pressed={view === 'todo'} onClick={() => setView('todo')}>To buy {toBuy}</button>
+            <button type="button" aria-pressed={view === 'done'} onClick={() => setView('done')}>Done {doneCount}</button>
+          </div>
         )}
 
         {invites.map((m) => {
@@ -67,7 +78,8 @@ export function Shopping() {
           return (
             <a key={m.group_id} className="note-card" href={'#/group/' + it.id} style={{ background: 'var(--grape-soft)', color: 'var(--grape-dark)' }}>
               <Icon name="users" size={26} />
-              <span>{data.profiles[g.organizer_id]?.display_name ?? 'Someone'} invited you to chip in on "{it.title}" for {personFor(it)?.name}. Tap to answer.</span>
+              <span className="grow">{data.profiles[g.organizer_id]?.display_name ?? 'Someone'} asked you to chip in on "{it.title}" for {personFor(it)?.name}.</span>
+              <span className="btn btn-small btn-primary">Answer</span>
             </a>
           );
         })}
@@ -90,11 +102,13 @@ export function Shopping() {
 
         {total === 0 ? (
           <Empty title="Nothing claimed yet" mood="peek">
-            <p>When you claim a wish it shows up here, so you can track what to buy and wrap.</p>
+            <p>When you claim a wish it shows up here, so you can keep track of what to buy.</p>
             <button className="btn btn-primary" onClick={() => go('')}>Browse the family's lists</button>
           </Empty>
         ) : (
-          [...groups.entries()].map(([key, g]) => (
+          groups.size === 0 ? (
+            <p className="hint center">{view === 'todo' ? 'Nothing left to buy.' : 'Nothing bought yet. Tap Bought on a gift once you have it.'}</p>
+          ) : [...groups.entries()].map(([key, g]) => (
             <section key={key} className="card list" style={{ gap: 12 }}>
               <div className="row"><Avatar name={g.name} color={g.color} size={36} /><h2 style={{ fontSize: 20 }}>{g.name}</h2></div>
               {g.claims.map((c) => {
@@ -108,16 +122,14 @@ export function Shopping() {
                       <span className="item-title">{it.title}{c.quantity > 1 ? ` ×${c.quantity}` : ''}</span>
                       <span className="item-meta">{money(it.price)}</span>
                       {it.deleted_at ? <Chip tone="gone">Removed from the list</Chip> : (
-                        <div className="tracker" role="radiogroup" aria-label="Progress">
-                          {(['planned', 'bought', 'wrapped'] as const).map((step, i) => {
-                            const at = c.wrapped ? 2 : c.status === 'bought' ? 1 : 0;
+                        <div className={'tracker' + (c.status === 'bought' ? ' at-bought' : '')} role="radiogroup" aria-label="Progress">
+                          {(['planned', 'bought'] as const).map((step, i) => {
+                            const at = c.status === 'bought' ? 1 : 0;
                             return (
                               <button key={step} type="button" role="radio" aria-checked={at === i} className={i <= at ? 'done' : ''}
-                                onClick={() => at !== i && update(c,
-                                  step === 'planned' ? { status: 'planned', wrapped: false } : step === 'bought' ? { status: 'bought', wrapped: false } : { status: 'bought', wrapped: true },
-                                  step === 'planned' ? 'Back to planned' : step === 'bought' ? 'Bought! Nice.' : 'Wrapped!')}>
+                                onClick={() => at !== i && update(c, { status: step }, step === 'planned' ? 'Back to planned' : 'Bought! Nice.')}>
                                 {i <= at && <Icon name="check" size={14} stroke={3} />}
-                                {step === 'planned' ? 'Planned' : step === 'bought' ? 'Bought' : 'Wrapped'}
+                                {step === 'planned' ? 'Planned' : 'Bought'}
                               </button>
                             );
                           })}
