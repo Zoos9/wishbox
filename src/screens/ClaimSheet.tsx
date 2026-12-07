@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import { supabase } from '../supabase';
 import { must, useStore } from '../store';
 import { Boxy, Chip, Icon, Sheet, useConfirm } from '../components/ui';
@@ -93,7 +94,7 @@ export function ClaimSheet({ item, onClose, canEdit }: { item: Item; onClose: ()
   return (
     <>
     <Sheet onClose={onClose} label={item.title}>
-      <div className="big-img" style={{ background: item.image_url ? 'var(--white)' : tintFor(item.id) }}>
+      <div className={'big-img' + (item.image_url ? ' has-photo' : '')} style={{ background: item.image_url ? 'var(--white)' : 'var(--tint)', '--tint': tintFor(item.id) } as CSSProperties}>
         {item.image_url ? <img src={item.image_url} alt="" referrerPolicy="no-referrer" /> : <Boxy size={110} mood="wow" />}
       </div>
       <div className="list" style={{ gap: 6 }}>

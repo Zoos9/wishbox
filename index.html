@@ -3,7 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#5B3FD6" />
+    <!-- Wishbox has its own dark mode, so the browser shouldn't darken it on its own. -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#5B3FD6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#13102A" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="Wishbox: private family wish lists. Wish big. Spoil nothing." />
     <meta name="robots" content="noindex" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -24,6 +27,13 @@
     <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <title>Wishbox</title>
+    <script>
+      // Pick light or dark before the first paint (same rule as src/appearance.ts).
+      try {
+        var a = localStorage.getItem('wishbox-appearance');
+        if (a === 'dark' || (a !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+      } catch (e) { /* private mode */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

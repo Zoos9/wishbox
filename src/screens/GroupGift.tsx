@@ -70,7 +70,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
   return (
     <>
       <main className="screen">
-        <div className="hero" style={{ background: 'var(--night)', color: 'var(--white)' }}>
+        <div className="hero" style={{ background: 'var(--spot)', color: 'var(--white)' }}>
           <div className="top">
             <button type="button" className="icon-btn" aria-label="Back" onClick={() => back('shopping')}><Icon name="back" stroke={2.4} /></button>
             <div className="top-text">
@@ -157,7 +157,7 @@ export function GroupGift({ itemId }: { itemId: string }) {
                   <button className="btn btn-white grow" onClick={() => setEditNote(group.note ?? '')}><Icon name="edit" /> Note to the group</button>
                   <button className="btn btn-white grow" onClick={() => setTarget(goal != null ? String(goal) : '')}>Set the total</button>
                 </div>
-                <button className="link-btn" style={{ color: '#B3261E' }} disabled={busy}
+                <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={busy}
                   onClick={async () => { if (await confirm({ title: 'Cancel this group gift?', body: 'The wish becomes up for grabs again.', yes: 'Cancel it', no: 'Keep it', danger: true })) act(async () => { must(await supabase.from('gift_groups').delete().eq('id', group.id)); back('shopping'); }, 'Group gift cancelled'); }}>
                   Cancel the group gift
                 </button>
