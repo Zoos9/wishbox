@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { Avatar, BirthdayPicker, Boxy, Icon, Nav, Thumb } from '../components/ui';
 import { supabase } from '../supabase';
@@ -10,9 +10,66 @@ import { ageOn, itemState, nextBirthday, shortDate, daysBetween, go, possessive 
 import { copySigninPass, isMobile, isStandalone } from '../pass';
 import { inviteUrl } from './Family';
 import type { Person } from '../types';
+import { canShareInto, clipboardReadable, readClipboard, routeFor, useCameBack } from '../share';
 
 const INSTALL_SEEN = 'wishbox-install-seen';
 const BDAY_ASKED = 'wishbox-birthday-asked';
+
+const PASTE_NO = 'wishbox-paste-card-no';
+const SHARE_TIP = 'wishbox-share-tip-seen';
+
+/** Installed on Android, Wishbox is in every store's Share list. Say so once. */
+function ShareTip({ onHide }: { onHide: () => void }) {
+  const hide = () => { localStorage.setItem(SHARE_TIP, '1'); onHide(); };
+  return (
+    <div className="card paste-card" role="region" aria-label="Tip">
+      <Boxy size={48} mood="wow" />
+      <div className="grow">
+        <b>Shopping? Send things straight here</b>
+        <small>In any store app tap <b>Share</b>, then <b>Wishbox</b>. It opens ready to add.</small>
+      </div>
+      <button type="button" className="btn btn-small btn-primary" onClick={hide}>Got it</button>
+    </div>
+  );
+}
+// Shown once per app launch, and again each time they come back from another app.
+let pasteShownThisLaunch = false;
+
+/** iPhone can't put Wishbox in the Share list, so: copy the link in the store, come back, one tap. */
+function usePasteCard(blocked: boolean) {
+  const eligible = isMobile() && !canShareInto() && clipboardReadable() && Number(localStorage.getItem(PASTE_NO) ?? 0) < 3;
+  const [show, setShow] = useState(() => eligible && !blocked && !pasteShownThisLaunch);
+  useEffect(() => { if (show) pasteShownThisLaunch = true; }, [show]);
+  useCameBack(() => { if (eligible && !blocked) setShow(true); });
+  return [show, setShow] as const;
+}
+
+function PasteCard({ onHide }: { onHide: () => void }) {
+  const { toast } = useStore();
+  async function paste() {
+    const t = await readClipboard();
+    if (t == null) { toast("Your phone didn't let Boxy paste. Tap + and paste the link there."); return; }
+    const dest = routeFor(t, 'paste');
+    if (!dest) { toast('Nothing copied yet. In the store, tap Share, then Copy.'); return; }
+    localStorage.setItem(PASTE_NO, '0');
+    onHide();
+    go(dest);
+  }
+  return (
+    <div className="card paste-card" role="region" aria-label="Add what you copied">
+      <Boxy size={48} mood="peek" />
+      <div className="grow">
+        <b>Copied something from a store?</b>
+        <small>In a store app tap Share, then Copy. Come back here and tap Add it.</small>
+      </div>
+      <button type="button" className="btn btn-small btn-primary" onClick={paste}>Add it</button>
+      <button type="button" className="icon-btn close-x" aria-label="Not now" onClick={() => {
+        localStorage.setItem(PASTE_NO, String(Number(localStorage.getItem(PASTE_NO) ?? 0) + 1));
+        onHide();
+      }}><Icon name="close" size={20} stroke={2.6} /></button>
+    </div>
+  );
+}
 
 /** One-time question for people who joined before Wishbox asked for birthdays. */
 function BirthdayCard({ onDone }: { onDone: () => void }) {
@@ -47,6 +104,8 @@ export function Home() {
   const { data, me, people, session, toast, personFor } = useStore();
   const [installCard, setInstallCard] = useState(() => isMobile() && !isStandalone() && !localStorage.getItem(INSTALL_SEEN));
   const [askBday, setAskBday] = useState(() => !localStorage.getItem(BDAY_ASKED));
+  const [pasteCard, setPasteCard] = usePasteCard(installCard);
+  const [shareTip, setShareTip] = useState(() => canShareInto() && !localStorage.getItem(SHARE_TIP));
   if (!data || !me) return null;
   const uid = session!.user.id;
   const live = data.items.filter((i) => !i.deleted_at);
@@ -188,6 +247,9 @@ export function Home() {
             </button>
           </div>
         )}
+
+        {pasteCard && !installCard && <PasteCard onHide={() => setPasteCard(false)} />}
+        {shareTip && <ShareTip onHide={() => setShareTip(false)} />}
 
         {needs.length > 0 && (
           <section className="list" style={{ gap: 10 }}>

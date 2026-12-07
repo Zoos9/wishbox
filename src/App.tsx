@@ -17,6 +17,7 @@ import { AddKid, KidSettings } from './screens/Kids';
 import { GroupGift } from './screens/GroupGift';
 import { Install } from './screens/Install';
 import { appTheme } from './theme';
+import { cleanSharedTitle, routeFor } from './share';
 
 const KID_LINK = 'wishbox-pending-kid-link';
 
@@ -34,18 +35,18 @@ export function App() {
     if (route[0] === 'kidjoin' && route[1]) localStorage.setItem(KID_LINK, route[1]);
   }, [route]);
 
-  // Links shared into the app from another app (Android share sheet).
+  // Links shared into the app from another app (Android share sheet): a whole list goes to
+  // the importer, a single product opens ready to add.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const shared = q.get('url') || q.get('text') || q.get('title');
-    if (shared) {
-      // A whole Amazon list goes to the importer, anything else to "New wish".
-      const all = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join(' ');
-      const isList = /amazon\.[a-z.]+\/(hz\/wishlist|wishlist|registry)/i.test(all) || (all.match(/https?:\/\//g) ?? []).length > 1;
-      const dest = isList ? '#/import?text=' + encodeURIComponent(all) : '#/add?url=' + encodeURIComponent(shared);
-      window.history.replaceState(null, '', window.location.pathname + dest);
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    }
+    const url = q.get('url'), text = q.get('text'), title = q.get('title');
+    if (!url && !text && !title) return;
+    const all = [url, text].filter(Boolean).join(' ') || title || '';
+    // The product's name: from the shared text ("Check out X on Amazon https://…"), else the title.
+    const name = cleanSharedTitle(text) ? text : title;
+    const dest = routeFor(all, 'share', name);
+    window.history.replaceState(null, '', window.location.pathname + '#/' + (dest ?? ''));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
   }, []);
 
   // Signed in with a pending invite while already in a family: join it too.
