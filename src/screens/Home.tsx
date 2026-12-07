@@ -22,13 +22,10 @@ const SHARE_TIP = 'wishbox-share-tip-seen';
 function ShareTip({ onHide }: { onHide: () => void }) {
   const hide = () => { localStorage.setItem(SHARE_TIP, '1'); onHide(); };
   return (
-    <div className="card paste-card" role="region" aria-label="Tip">
-      <Boxy size={48} mood="wow" />
-      <div className="grow">
-        <b>Shopping? Send things straight here</b>
-        <small>In any store app tap <b>Share</b>, then <b>Wishbox</b>. It opens ready to add.</small>
-      </div>
-      <button type="button" className="btn btn-small btn-primary" onClick={hide}>Got it</button>
+    <div className="tip-banner" role="region" aria-label="Tip">
+      <Icon name="share" size={20} stroke={2.4} />
+      <span className="grow">Shopping? In any store app tap <b>Share</b>, then <b>Wishbox</b>. It opens ready to add.</span>
+      <button type="button" className="tip-ok" onClick={hide}>Got it</button>
     </div>
   );
 }
@@ -56,11 +53,11 @@ function PasteCard({ onHide }: { onHide: () => void }) {
     go(dest);
   }
   return (
-    <div className="card paste-card" role="region" aria-label="Add what you copied">
-      <Boxy size={48} mood="peek" />
+    <div className="paste-card" role="region" aria-label="Add what you copied">
+      <Boxy size={36} mood="peek" />
       <div className="grow">
-        <b>Copied something from a store?</b>
-        <small>In a store app tap Share, then Copy. Come back here and tap Add it.</small>
+        <b>Copied a link in a store?</b>
+        <small>In the store tap Share, then Copy.</small>
       </div>
       <button type="button" className="btn btn-small btn-primary" onClick={paste}>Add it</button>
       <button type="button" className="icon-btn close-x" aria-label="Not now" onClick={() => {
@@ -111,7 +108,8 @@ export function Home() {
   const live = data.items.filter((i) => !i.deleted_at);
   const itemsOf = (p: Person) => live.filter((i) => (p.kind === 'u' ? i.owner_id === p.id : i.kid_id === p.id));
 
-  const { others, needs, covered, bdayCards, xDays, xmasSoon, xCovered } = giftPlan(data, people, uid);
+  const { others, needs, covered, bdayCards, xDays, xmasSoon, xCovered, xNeed } = giftPlan(data, people, uid);
+  const xWho = xNeed.length > 3 ? xNeed.slice(0, 2).map((p) => p.name).join(', ') + ` +${xNeed.length - 2} more` : xNeed.map((p) => p.name).join(', ');
 
   const xmas = appTheme() === 'christmas';
   // Boxy shows how you're doing: peeking while people still need a gift from you,
@@ -209,12 +207,13 @@ export function Home() {
         {(xmasSoon || bdayCards.length > 0) && others.length > 0 && (
           <div className="occasions" aria-label="Coming up">
             {[
-              ...bdayCards.map((b) => ({ key: b.person.key, days: b.days, unit: b.days === 1 ? 'day' : 'days', title: possessive(b.person.name) + ' birthday', sub: b.days === 0 ? 'Today!' : b.done ? "You're covered" : 'Not picked yet', href: `#/${b.person.kind === 'u' ? 'p' : 'k'}/${b.person.id}?for=birthday`, tone: 'bday' })),
-              ...(xmasSoon ? [{ key: 'xmas', days: xDays, unit: xmas ? (xDays === 1 ? 'sleep' : 'sleeps') : xDays === 1 ? 'day' : 'days', title: 'Christmas', sub: `${xCovered} of ${others.length} covered`, href: '#/finder', tone: 'xmas' }] : []),
+              ...bdayCards.map((b) => ({ key: b.person.key, days: b.days, unit: b.days === 1 ? 'day' : 'days', title: possessive(b.person.name) + ' birthday', sub: b.days === 0 ? 'Today!' : b.done ? "You're covered" : 'Not picked yet', href: `#/${b.person.kind === 'u' ? 'p' : 'k'}/${b.person.id}?for=birthday`, tone: 'bday', who: '' })),
+              ...(xmasSoon ? [{ key: 'xmas', days: xDays, unit: xmas ? (xDays === 1 ? 'sleep' : 'sleeps') : xDays === 1 ? 'day' : 'days', title: 'Christmas', sub: `${xCovered} of ${others.length} covered`, href: '#/finder', tone: 'xmas', who: xWho }] : []),
             ].sort((a, z) => a.days - z.days).map((o) => (
               <a key={o.key} className={'occasion occasion-' + o.tone} href={o.href ? o.href : undefined}>
                 <span className="occasion-num"><b>{o.days}</b><small>{o.unit}</small></span>
                 <span className="occasion-text"><b>{o.title}</b><small>{o.sub}</small></span>
+                {o.who && <span className="occasion-who"><small>Still to get</small><b>{o.who}</b></span>}
                 <Icon name="back" size={18} style={{ transform: 'rotate(180deg)', flexShrink: 0, opacity: 0.7 }} />
               </a>
             ))}
