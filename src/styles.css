@@ -359,12 +359,12 @@ html.big-text { zoom: 1.15; }
 .oops-bow { background: var(--bow-soft); color: #6B4A00; }
 .oops-ribbon { background: var(--ribbon-soft); color: #8A2A1C; }
 .oops-grape { background: var(--grape-soft); color: var(--grape-dark); }
-.paste-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px; box-shadow: inset 0 0 0 3px var(--grape); position: relative; }
-.paste-card .grow { flex: 1 1 160px; padding-right: 36px; }
-.paste-card > .btn { flex: 1 1 100%; }
-.paste-card .close-x { position: absolute; top: 6px; right: 6px; }
-.paste-card b { display: block; font-size: 15px; line-height: 1.25; }
-.paste-card small { display: block; color: var(--muted); font-weight: 600; font-size: 13px; }
+.paste-card { display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 10px; background: var(--white); border-radius: 18px; box-shadow: inset 0 0 0 2px var(--grape); }
+.paste-card .grow { min-width: 0; }
+.paste-card .btn-small { padding: 8px 14px; flex-shrink: 0; }
+.paste-card .close-x { width: 40px; height: 44px; background: none; }
+.paste-card .grow > b { display: block; font-size: 14px; line-height: 1.25; }
+.paste-card .grow > small { display: block; color: var(--muted); font-weight: 600; font-size: 13px; }
 .added-done { padding-top: 40px; }
 .added-done p b { color: var(--night); }
 .from-store { display: block; color: var(--muted); font-weight: 700; font-size: 13px; margin-top: 2px; }
@@ -411,3 +411,15 @@ html.big-text { zoom: 1.15; }
 .steps-again { padding: 0; }
 .steps-again summary { padding: 14px 16px; cursor: pointer; min-height: 44px; box-sizing: border-box; }
 .steps-again .guide-steps { padding-top: 4px; }
+/* One-line tip banner (Android: Share, then Wishbox) */
+.tip-banner { display: flex; align-items: center; gap: 10px; background: var(--grape-soft); color: var(--grape-dark); border-radius: 16px; padding: 6px 6px 6px 14px; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.tip-banner svg { flex-shrink: 0; }
+.tip-ok { border: 0; background: none; color: var(--grape-dark); font: inherit; font-weight: 800; font-size: 14px; min-height: 44px; padding: 0 10px; border-radius: 12px; flex-shrink: 0; text-decoration: underline; text-underline-offset: 3px; }
+/* Countdown card: who still needs a Christmas gift (only when the card has the row to itself) */
+.occasion-who { display: none; margin-left: auto; flex-direction: column; align-items: flex-end; text-align: right; min-width: 0; max-width: 45%; }
+.occasion-who small { font-size: 12px; font-weight: 700; opacity: .75; }
+.occasion-who b { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.occasions:has(> .occasion:only-child) .occasion-who { display: flex; }
+.occasion-who + svg { margin-left: 0; }
+@media (max-width: 400px) { .occasion-who { display: flex; } }
+@media (max-width: 379px) { .occasions .occasion-who, .occasions:has(> .occasion:only-child) .occasion-who { display: none; } }

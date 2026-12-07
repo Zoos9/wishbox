@@ -22,6 +22,8 @@ export interface GiftPlan {
   xDays: number;
   xmasSoon: boolean;
   xCovered: number;
+  /** People with no Christmas gift from me yet (for the countdown card). */
+  xNeed: Person[];
   /** Which occasion each of my gifts counts for (item id → occasion). */
   giftFor: Map<string, Event>;
 }
@@ -99,11 +101,13 @@ export function giftPlan(data: FamilyData, people: Person[], uid: string): GiftP
   const covered: Person[] = [];
   const bdayCards: GiftPlan['bdayCards'] = [];
   let xCovered = 0;
+  const xNeed: Person[] = [];
   for (const p of others) {
     const gifts = assignGifts(data, p, mine);
     gifts.forEach((v, k) => giftFor.set(k, v));
     const has = new Set(gifts.values());
     if (has.has('christmas')) xCovered++;
+    else xNeed.push(p);
     const upcoming: { occasion: Event; days: number }[] = [];
     const b = daysToBirthday(p);
     if (b != null && b <= BDAY_WINDOW) {
@@ -118,7 +122,7 @@ export function giftPlan(data: FamilyData, people: Person[], uid: string): GiftP
   }
   needs.sort((a, z) => a.days - z.days);
   bdayCards.sort((a, z) => a.days - z.days);
-  return { others, needs, covered, bdayCards, xDays, xmasSoon, xCovered, giftFor };
+  return { others, needs, covered, bdayCards, xDays, xmasSoon, xCovered, xNeed, giftFor };
 }
 
 /** "for Mia's birthday" / "for Christmas": what a gift I'm claiming counts toward (call it before the claim). */
