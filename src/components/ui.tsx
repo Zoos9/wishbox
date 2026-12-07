@@ -151,6 +151,7 @@ const paths: Record<string, ReactNode> = {
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
   import: <><path d="M12 3v11M8 10l4 4 4-4" /><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" /></>,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   text: <><path d="M5 7V5h14v2M12 5v14M9 19h6" /></>,
 };
 

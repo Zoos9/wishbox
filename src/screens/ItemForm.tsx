@@ -6,6 +6,7 @@ import { tintFor } from '../components/ItemCard';
 import { back, findUrl, go, queryParam, storeFromUrl, titleFromUrl } from '../lib';
 import type { Item, Occasion } from '../types';
 import { nextOccasion, OCCASION_LABEL } from '../needs';
+import { sameKey } from '../share';
 
 interface Unfurled { title?: string; image?: string; price?: number; store?: string }
 
@@ -31,7 +32,14 @@ export function ItemForm({ editId }: { editId?: string }) {
   const [target, setTarget] = useState<string>(() =>
     editing ? (editing.kid_id ? 'k:' + editing.kid_id : 'me') : kidParam ? 'k:' + kidParam : myKid ? myKid.key : 'me');
   const [url, setUrl] = useState(editing?.url ?? queryParam('url') ?? '');
-  const [title, setTitle] = useState(editing?.title ?? queryParam('title') ?? '');
+  const idea = editing ? null : queryParam('idea');
+  const [title, setTitle] = useState(editing?.title ?? idea ?? queryParam('title') ?? '');
+  // Arrived from a store's Share button (or the paste card): a short, ready-to-add screen.
+  const via = editing ? null : queryParam('via');
+  const [quick, setQuick] = useState(() => !!via && !!queryParam('url'));
+  // The name the store app shared along with the link, for when its page can't be read.
+  const sharedTitle = editing ? null : queryParam('t');
+  const [done, setDone] = useState<{ title: string; listPath: string; id: string; whose: string } | null>(null);
   const [price, setPrice] = useState(editing?.price != null ? String(editing.price) : '');
   const [image, setImage] = useState<string | null>(editing?.image_url ?? null);
   const [store, setStore] = useState(editing?.store ?? '');
@@ -42,14 +50,14 @@ export function ItemForm({ editId }: { editId?: string }) {
   const owner = target === 'me' ? people.find((p) => p.isMe && p.kind === 'u') : people.find((p) => p.key === target);
   const occasion: Occasion = occasionPick ?? nextOccasion(owner);
   const [looking, setLooking] = useState(false);
-  const [found, setFound] = useState<'yes' | 'partial' | null>(null);
+  const [found, setFound] = useState<'yes' | 'named' | 'partial' | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [more, setMore] = useState(!!editing);
   const [added, setAdded] = useState(0);
   const lastLooked = useRef(editing?.url ?? '');
   // New wishes start with one box: a link, or an idea in words.
-  const [entry, setEntry] = useState(() => (editing ? '' : queryParam('url') ?? ''));
+  const [entry, setEntry] = useState(() => (editing ? '' : queryParam('url') ?? idea ?? ''));
 
   async function lookUp(raw: string) {
     const link = findUrl(raw);
@@ -65,13 +73,14 @@ export function ItemForm({ editId }: { editId?: string }) {
     try {
       const info = await unfurl(link);
       if (info.title) setTitle((t) => t || info.title!.slice(0, 200));
-      else if (guessTitle) setTitle((t) => t || guessTitle);
+      else if (sharedTitle || guessTitle) setTitle((t) => t || sharedTitle || guessTitle);
       if (info.image) setImage((i) => i || info.image!);
       if (info.price != null) setPrice((p) => p || String(info.price));
       if (info.store) setStore((s) => s || info.store!);
-      setFound(info.title ? 'yes' : 'partial');
+      setFound(info.title ? 'yes' : sharedTitle ? 'named' : 'partial');
     } catch {
-      if (guessTitle) setTitle((t) => t || guessTitle);
+      if (sharedTitle || guessTitle) setTitle((t) => t || sharedTitle || guessTitle);
+      if (sharedTitle) { setFound('named'); return; }
       setFound('partial');
     } finally {
       setLooking(false);
@@ -107,6 +116,11 @@ export function ItemForm({ editId }: { editId?: string }) {
     setEntry(''); setUrl(''); setTitle(''); setPrice(''); setImage(null); setStore('');
     setQty(1); setNote(''); setFound(null); lastLooked.current = '';
   }
+
+  const targetName = target === 'me' || target === myKid?.key ? 'my list' : `${people.find((p) => p.key === target)?.name ?? ''}'s list`;
+  const targetKid = target.startsWith('k:') ? target.slice(2) : null;
+  const urlKey = !editing && url ? sameKey(url) : null;
+  const dupe = urlKey ? data?.items.find((i) => !i.deleted_at && (targetKid ? i.kid_id === targetKid : i.owner_id === uid && !i.kid_id) && sameKey(i.url) === urlKey) : undefined;
 
   async function save(e: React.FormEvent, again = false) {
     e.preventDefault();
@@ -146,9 +160,15 @@ export function ItemForm({ editId }: { editId?: string }) {
           setBusy(false);
           return;
         }
-        toast('Added! Boxy is on it.');
         // Land on the list it went to, with the new wish glowing.
         const listPath = kid && kid !== myKid?.id ? 'k/' + kid : 'me';
+        if (quick) {
+          // Shared from a store: say it's done, so they can head straight back to shopping.
+          setDone({ title: fields.title, listPath, id: row.id, whose: targetName });
+          window.scrollTo(0, 0);
+          return;
+        }
+        toast('Added! Boxy is on it.');
         window.location.replace(window.location.pathname + '#/' + listPath + '?new=' + row.id);
         return;
       }
@@ -180,11 +200,31 @@ export function ItemForm({ editId }: { editId?: string }) {
     return <main className="screen no-nav"><p className="hint">That wish isn't here any more.</p><button className="btn btn-white" onClick={() => go('me')}>Back</button></main>;
   }
 
+  if (done) {
+    return (
+      <main className="screen no-nav">
+        <div className="empty added-done">
+          <Boxy size={120} mood="wow" bounce />
+          <h2>Added to {done.whose}!</h2>
+          <p className="clamp2"><b>{done.title}</b></p>
+          <p>Go back to the store and share the next one whenever you like.</p>
+        </div>
+        <div className="list" style={{ gap: 10 }}>
+          <button type="button" className="btn btn-primary btn-block"
+            onClick={() => window.location.replace(window.location.pathname + '#/' + done.listPath + '?new=' + done.id)}>
+            See {done.whose === 'my list' ? 'my list' : done.whose}
+          </button>
+          <button type="button" className="btn btn-white btn-block" onClick={() => go('')}>Done</button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="screen no-nav">
       <div className="top top-festive">
         <button type="button" className="link-btn" onClick={() => back('me')}>Cancel</button>
-        <div className="top-text center"><h1 style={{ fontSize: 22 }}>{editing ? 'Edit wish' : 'New wish'}</h1></div>
+        <div className="top-text center"><h1 style={{ fontSize: 22 }}>{editing ? 'Edit wish' : quick ? 'Add a wish' : 'New wish'}</h1></div>
         <span style={{ width: 56 }} />
       </div>
 
@@ -215,7 +255,7 @@ export function ItemForm({ editId }: { editId?: string }) {
               <input className="input" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
             </label>
           </>
-        ) : (
+        ) : quick ? null : (
           <div className="field">
             <span className="label">Paste a link, or type an idea</span>
             <div className="row">
@@ -240,10 +280,14 @@ export function ItemForm({ editId }: { editId?: string }) {
         {!editing && url && (
           <div className="card list" style={{ gap: 10 }}>
             <div className="row" style={{ alignItems: 'center' }}>
-              {looking ? <Boxy size={56} mood="peek" bounce /> : <Thumb src={image} tint={tintFor(url || 'x')} size={64} title={title} />}
+              {looking ? <Boxy size={quick ? 80 : 56} mood="peek" bounce /> : <Thumb src={image} tint={tintFor(url || 'x')} size={quick ? 80 : 64} title={title} />}
               <div className="grow">
-                <b>{looking ? 'Boxy is looking at the page…' : found === 'yes' ? 'Found it!' : 'Got the link'}</b>
-                <p className="hint">{looking ? 'One sec.' : found === 'yes' ? 'Check the name and price (sale prices change).' : "That store didn't share its details, so add the name and price."}</p>
+                <b>{looking ? 'Boxy is reading the page…' : found === 'yes' ? 'Found it!' : found === 'named' ? 'Got it!' : 'Got the link'}</b>
+                <p className="hint">{looking ? 'One sec.'
+                  : found === 'yes' ? 'Check the name and price (sale prices change).'
+                    : found === 'named' ? "Add the price if you know it. It's fine to leave it blank."
+                      : "That store didn't share its details, so type what it is."}</p>
+                {quick && !looking && url && <small className="from-store">from {store || storeFromUrl(url)}</small>}
               </div>
               {image && !looking && (
                 <button type="button" className="icon-btn" aria-label="Remove photo" onClick={() => setImage(null)}><Icon name="close" /></button>
@@ -257,11 +301,31 @@ export function ItemForm({ editId }: { editId?: string }) {
               <span className="label">Price</span>
               <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="$" />
             </label>
+            {quick && (
+              <button type="button" className="link-btn" style={{ alignSelf: 'flex-start', padding: 0 }}
+                onClick={() => { setQuick(false); reset(); }}>
+                Wrong thing? Use a different link
+              </button>
+            )}
           </div>
         )}
 
+        {dupe && (
+          <div className="note-card" role="status">
+            <Icon name="check" size={22} />
+            <span className="grow">This is already on {targetName}. You can still add it again.</span>
+          </div>
+        )}
+
+        {quick && (
+          <label className="field">
+            <span className="label">Note for gifters <small className="optional">(optional)</small></span>
+            <input className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Size, colour, anything that helps" />
+          </label>
+        )}
+
         <details className="more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
-          <summary>More details: {[!url && 'price', 'store', 'how many', 'note'].filter(Boolean).join(', ')}</summary>
+          <summary>More details: {[!url && 'price', 'store', 'how many', !quick && 'note'].filter(Boolean).join(', ')}</summary>
           <div className="list" style={{ gap: 14, marginTop: 12 }}>
             <div className="row">
               {(editing || !url) && (
@@ -283,10 +347,12 @@ export function ItemForm({ editId }: { editId?: string }) {
                 <button type="button" aria-label="More" onClick={() => setQty(Math.min(99, qty + 1))}>+</button>
               </span>
             </div>
+            {!quick && (
             <label className="field">
               <span className="label">Note for gifters</span>
               <textarea className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. The white one, not pink. Size M." />
             </label>
+            )}
           </div>
         </details>
 
@@ -303,9 +369,9 @@ export function ItemForm({ editId }: { editId?: string }) {
 
         {err && <div className="error" role="alert">{err}</div>}
         <button className="btn btn-primary btn-block" disabled={busy || !title.trim()}>
-          {editing ? 'Save changes' : `Add to ${target === 'me' || target === myKid?.key ? 'my list' : `${people.find((p) => p.key === target)?.name ?? ''}'s list`}`}
+          {editing ? 'Save changes' : `Add to ${targetName}`}
         </button>
-        {!editing && (
+        {!editing && !quick && (
           <button type="button" className="btn btn-white btn-block" disabled={busy || !title.trim()} onClick={(e) => save(e, true)}>
             Add, then another{added > 0 ? ` (${added} added)` : ''}
           </button>

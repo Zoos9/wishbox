@@ -3,9 +3,15 @@ import { supabase } from '../supabase';
 import { must, useStore } from '../store';
 import { Boxy, Icon, Thumb } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
-import { back, money, queryParam, storeFromUrl, titleFromUrl } from '../lib';
+import { back, go, money, queryParam, storeFromUrl, titleFromUrl } from '../lib';
 import { nextOccasion } from '../needs';
 import type { Occasion } from '../types';
+import { allUrls, amazonish, canShareInto, clipboardReadable, maybeList, myPhone, readClipboard, sameKey, useCameBack, type Phone } from '../share';
+import { AmazonSteps, PictureSteps, Tap, AMAZON_LISTS } from '../components/AmazonGuide';
+
+export { allUrls };
+
+type Oops = { kind: 'one'; url: string } | { kind: 'private' } | { kind: 'nothing' } | { kind: 'notamazon'; urls: string[] };
 
 interface Row {
   key: string;
@@ -43,33 +49,6 @@ async function invoke<T>(fn: string, url: string, ms: number): Promise<T> {
   }), ms);
 }
 
-export function allUrls(text: string): string[] {
-  const found = text.match(/https?:\/\/[^\s<>"']+/gi) ?? [];
-  return [...new Set(found.map((u) => u.replace(/[).,;!]+$/, '')))];
-}
-
-function amazonish(u: string): boolean {
-  try {
-    const h = new URL(u).hostname.toLowerCase();
-    return /(^|\.)amazon\./.test(h) || h === 'a.co' || h === 'amzn.to' || h === 'amzn.com';
-  } catch { return false; }
-}
-
-/** Could be a whole list (or a short link that might lead to one). */
-function maybeList(u: string): boolean {
-  if (!amazonish(u)) return false;
-  const p = new URL(u);
-  return /wishlist|registry|\/hz\//i.test(p.pathname) || !/amazon\./i.test(p.hostname);
-}
-
-/** Same product? Compare Amazon ASINs, else the link without query/hash. */
-function sameKey(u: string | null): string | null {
-  if (!u) return null;
-  const asin = /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i.exec(u)?.[1];
-  if (asin) return 'asin:' + asin.toUpperCase();
-  try { const x = new URL(u); return (x.hostname.replace(/^www\./, '') + x.pathname).replace(/\/$/, '').toLowerCase(); } catch { return u; }
-}
-
 async function pool<T>(jobs: (() => Promise<T>)[], size: number, onDone: () => void): Promise<T[]> {
   const out: T[] = new Array(jobs.length);
   let next = 0;
@@ -85,10 +64,10 @@ async function pool<T>(jobs: (() => Promise<T>)[], size: number, onDone: () => v
 }
 
 const PROBLEM: Record<string, string> = {
-  private: "Amazon kept that list private, so Boxy can't see it. In the Amazon app open the list, tap ⋯ (or Invite), choose \"View only\" and copy that link. That makes the list Shared without making it public.",
-  robot: 'Amazon asked Boxy to prove it is not a robot this time. Try again in a minute, or paste the item links instead.',
-  empty: "That list looks empty. If it isn't, make sure it's set to Shared, or paste the item links instead.",
-  error: "Boxy couldn't open that list just now. Try again in a minute, or paste the item links instead.",
+  private: "Amazon is keeping that list private, so Boxy can't open it. In Amazon, open the list, tap Invite, choose View only and copy that link.",
+  robot: "Amazon is being extra careful right now and wouldn't let Boxy in. Wait a minute and tap Try again.",
+  empty: "That list looks empty to Boxy. If it isn't, share it again with View only and copy the new link.",
+  error: "Boxy couldn't open that list just now. Wait a minute and tap Try again.",
 };
 
 export function ImportList() {
@@ -111,6 +90,22 @@ export function ImportList() {
   const occasion: Occasion = occasionPick ?? nextOccasion(owner);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // The Amazon guide (default), or plain "paste item links from any store".
+  const [mode, setMode] = useState<'amazon' | 'links'>(() => {
+    const t = queryParam('text');
+    if (t) return allUrls(t).some(maybeList) ? 'amazon' : 'links';
+    return queryParam('mode') === 'links' ? 'links' : 'amazon';
+  });
+  const [phone, setPhone] = useState<Phone>(myPhone);
+  const shareInto = canShareInto();
+  const [pictures, setPictures] = useState<number | null>(null);
+  const [cameBack, setCameBack] = useState(false);
+  const [oops, setOops] = useState<Oops | null>(null);
+  const [typeIt, setTypeIt] = useState(!clipboardReadable());
+  const [lastInput, setLastInput] = useState('');
+
+  // Back from Amazon with the link copied: put the Paste button front and centre.
+  useCameBack(() => { if (phase === 'paste' && mode === 'amazon') { setCameBack(true); setPictures(null); } });
 
   // What's already on the chosen list, to skip repeats.
   const existing = useMemo(() => {
@@ -135,14 +130,36 @@ export function ImportList() {
 
   // Arrived with a shared link: start right away.
   useEffect(() => {
-    if (text && allUrls(text).length) run(text);
+    if (text && allUrls(text).length) run(text, mode === 'amazon');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function run(input: string) {
+  /** Paste from the Amazon guide: a whole list goes straight in; anything else gets a friendly fix. */
+  async function takeListText(t: string) {
+    setErr(null);
+    setOops(null);
+    const urls = allUrls(t);
+    if (urls.length === 0) { setOops({ kind: 'nothing' }); return; }
+    const lists = urls.filter(maybeList);
+    if (lists.length) { run(lists.join('\n'), true); return; }
+    if (!urls.some(amazonish)) { setOops({ kind: 'notamazon', urls }); return; }
+    setOops({ kind: 'one', url: urls[0] });
+  }
+
+  async function pasteList() {
+    const t = await readClipboard();
+    if (t == null) { setTypeIt(true); setErr('Your phone didn\'t let Boxy paste. Press and hold the box below, then tap Paste.'); return; }
+    takeListText(t);
+  }
+
+  async function run(input: string, guide = false) {
     const urls = allUrls(input).slice(0, 60);
+    setLastInput(input);
     setErr(null);
     setProblem(null);
+    setOops(null);
+    let listHits = 0;
+    let privateList = false;
     if (urls.length === 0) { setErr("Boxy didn't find any links in that. Paste a list link, or several item links."); return; }
     setPhase('loading');
     setProgress({ done: 0, total: urls.length });
@@ -156,6 +173,7 @@ export function ImportList() {
           const r = await invoke<ListReply>('import-list', u, 60000);
           if (!r.notList) {
             if (r.items?.length) {
+              listHits++;
               name ??= r.name ?? null;
               more ||= !!r.more;
               return r.items.map((it, i) => ({
@@ -163,6 +181,7 @@ export function ImportList() {
                 store: 'Amazon', quantity: it.quantity, note: it.note, picked: true, dup: false,
               }));
             }
+            if (r.reason === 'private') privateList = true;
             firstProblem ??= PROBLEM[r.reason ?? 'error'];
             return [];
           }
@@ -189,6 +208,17 @@ export function ImportList() {
       const dup = !!r.url && existing.has(sameKey(r.url)!);
       return { ...r, dup, picked: !dup };
     });
+    // From the Amazon guide, a short link that turned out to be one product: ask what they meant.
+    if (guide && listHits === 0 && flat.length === 1 && urls.length === 1) {
+      setOops({ kind: 'one', url: flat[0].url ?? urls[0] });
+      setPhase('paste');
+      return;
+    }
+    if (flat.length === 0 && privateList) {
+      setOops({ kind: 'private' });
+      setPhase('paste');
+      return;
+    }
     setListName(name);
     setCapped(more);
     setRows(flat);
@@ -246,17 +276,89 @@ export function ImportList() {
     <main className="screen no-nav">
       <div className="top top-festive">
         <button type="button" className="link-btn" onClick={() => back('me')}>Cancel</button>
-        <div className="top-text center"><h1 style={{ fontSize: 22 }}>Import a list</h1></div>
+        <div className="top-text center"><h1 style={{ fontSize: 22 }}>{mode === 'amazon' && phase !== 'pick' ? 'Import from Amazon' : phase === 'pick' ? 'Pick your wishes' : 'Add lots of wishes'}</h1></div>
         <span style={{ width: 56 }} />
       </div>
 
-      {phase === 'paste' && (
+      {phase === 'paste' && pictures != null && (
+        <PictureSteps start={pictures} phone={phone} shareInto={shareInto} onClose={() => setPictures(null)} />
+      )}
+
+      {phase === 'paste' && pictures == null && mode === 'amazon' && (
+        <div className="list" style={{ gap: 14 }}>
+          {cameBack ? (
+            <div className="welcome-back">
+              <Boxy size={96} mood="wow" bounce />
+              <h2>Welcome back!</h2>
+              <p className="hint">Copied your list link? One tap and Boxy unpacks it.</p>
+              {!typeIt && (
+                <button type="button" className="btn btn-primary btn-block btn-big" onClick={pasteList}>
+                  <Icon name="copy" /> Paste my list link
+                </button>
+              )}
+              {!typeIt && phone === 'ios' && <p className="hint">Your iPhone shows a small <b>Paste</b> bubble. Tap it.</p>}
+            </div>
+          ) : (
+            <div className="card row" style={{ alignItems: 'center' }}>
+              <Boxy size={56} mood="happy" />
+              <div className="grow">
+                <b>Bring your whole Amazon list over</b>
+                <p className="hint">About 30 seconds. Boxy walks you through it.</p>
+              </div>
+            </div>
+          )}
+
+          {oops && <OopsCard oops={oops} onOpenAmazon={() => setCameBack(false)} onShowMe={setPictures}
+            onAddOne={(u) => go('add?url=' + encodeURIComponent(u) + '&via=paste' + (target.startsWith('k:') ? '&kid=' + target.slice(2) : ''))}
+            onLinks={(urls) => { setMode('links'); setText(urls.join('\n')); setOops(null); }} />}
+          {problem && (
+            <div className="error" role="alert">
+              {problem}
+              {lastInput && <button type="button" className="link-btn inline" style={{ display: 'block', marginTop: 6 }} onClick={() => run(lastInput, true)}>Try again</button>}
+            </div>
+          )}
+          {err && <div className="error" role="alert">{err}</div>}
+
+          {typeIt && (
+            <label className="field">
+              <span className="label">Paste your list link here</span>
+              <input className="input" inputMode="url" placeholder="Press and hold, then Paste" aria-label="Your Amazon list link"
+                onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); takeListText(t); } }}
+                onChange={(e) => { if (allUrls(e.target.value).length) takeListText(e.target.value); }} />
+            </label>
+          )}
+
+          <div className="field">
+            <span className="label">{cameBack ? 'Need the steps again?' : 'How to get your list link'}</span>
+            <div className="seg" role="radiogroup" aria-label="Your phone">
+              <button type="button" role="radio" aria-checked={phone === 'ios'} onClick={() => setPhone('ios')}>iPhone</button>
+              <button type="button" role="radio" aria-checked={phone === 'android'} onClick={() => setPhone('android')}>Android</button>
+            </div>
+          </div>
+          <AmazonSteps phone={phone} shareInto={shareInto && phone === 'android'} onShowMe={setPictures}
+            onOpen={() => { setOops(null); setErr(null); }} />
+
+          {!cameBack && !typeIt && (
+            <div className="list" style={{ gap: 6 }}>
+              <p className="hint center">Already copied your list link?</p>
+              <button type="button" className="btn btn-soft btn-block" onClick={pasteList}>
+                <Icon name="copy" /> Paste my list link
+              </button>
+            </div>
+          )}
+          <button type="button" className="link-btn" onClick={() => { setMode('links'); setOops(null); setErr(null); }}>
+            Not on Amazon? Paste item links from any store
+          </button>
+        </div>
+      )}
+
+      {phase === 'paste' && pictures == null && mode === 'links' && (
         <div className="list" style={{ gap: 14 }}>
           <div className="card row" style={{ alignItems: 'flex-start' }}>
             <Boxy size={56} mood="happy" />
             <div className="grow">
-              <b>Bring your whole wish list over</b>
-              <p className="hint">Paste the share link of an Amazon wish list, or a bunch of item links from any store (one per line is fine).</p>
+              <b>Add lots of wishes at once</b>
+              <p className="hint">Paste item links from any store, one after another. Boxy fills in the names, photos and prices.</p>
             </div>
           </div>
 
@@ -267,46 +369,40 @@ export function ImportList() {
               <button type="button" className="link-btn" onClick={() => setText('')}>Clear</button>
             </div>
           )}
-          <label className="field">
-            <span className="label">Links</span>
-            <textarea className="input" rows={5} value={text} placeholder="https://www.amazon.com/hz/wishlist/ls/…"
-              onChange={(e) => setText(e.target.value)} aria-label="Links to import" />
-          </label>
-          {'clipboard' in navigator && 'readText' in navigator.clipboard && (
+          {clipboardReadable() && (
             <button type="button" className="btn btn-soft btn-block" onClick={async () => {
-              try {
-                const t = await navigator.clipboard.readText();
-                const found = allUrls(t);
-                if (!found.length) { setErr("There's no link on your clipboard yet."); return; }
-                setErr(null);
-                // A whole wish list: go straight to it. Single item links pile up in the tray.
-                if (found.some(maybeList) && readyCount === 0) { setText(t); run(t); return; }
-                const have = new Set(allUrls(text));
-                const fresh = found.filter((u) => !have.has(u));
-                if (!fresh.length) { setErr('That link is already in the tray. Copy another one.'); return; }
-                setText((old) => (old.trim() ? old.trim() + '\n' : '') + fresh.join('\n'));
-                toast(fresh.length === 1 ? 'Added. Copy another link, or tap Find my wishes.' : `Added ${fresh.length} links`);
-              } catch { setErr('Your phone blocked pasting. Long-press the box and choose Paste.'); }
+              const t = await readClipboard();
+              if (t == null) { setErr('Your phone blocked pasting. Press and hold the box below and choose Paste.'); return; }
+              const found = allUrls(t);
+              if (!found.length) { setErr("There's no link copied yet. In the store, tap Share, then Copy."); return; }
+              setErr(null);
+              // A whole wish list: go straight to it. Single item links pile up in the tray.
+              if (found.some(maybeList) && readyCount === 0) { setText(t); run(t); return; }
+              const have = new Set(allUrls(text));
+              const fresh = found.filter((u) => !have.has(u));
+              if (!fresh.length) { setErr('That link is already in the tray. Copy another one.'); return; }
+              setText((old) => (old.trim() ? old.trim() + '\n' : '') + fresh.join('\n'));
+              toast(fresh.length === 1 ? 'Added. Copy another link, or tap Find my wishes.' : `Added ${fresh.length} links`);
             }}>
-              <Icon name="copy" /> {readyCount > 0 ? 'Paste another link' : 'Paste from clipboard'}
+              <Icon name="copy" /> {readyCount > 0 ? 'Paste another link' : 'Paste a link'}
             </button>
           )}
+          <label className="field">
+            <span className="label">Links</span>
+            <textarea className="input" rows={5} value={text} placeholder="One link per line"
+              onChange={(e) => setText(e.target.value)} aria-label="Links to import" />
+          </label>
 
+          {oops && <OopsCard oops={oops} onOpenAmazon={() => setCameBack(false)} onShowMe={(n) => { setMode('amazon'); setPictures(n); }}
+            onAddOne={(u) => go('add?url=' + encodeURIComponent(u) + '&via=paste')} onLinks={() => setOops(null)} />}
           {problem && <div className="error" role="alert">{problem}</div>}
           {err && <div className="error" role="alert">{err}</div>}
-          <button className="btn btn-primary btn-block" disabled={!text.trim()} onClick={() => run(text)}>
+          <button className="btn btn-primary btn-block" disabled={readyCount === 0} onClick={() => run(text)}>
             Find my {readyCount > 1 ? readyCount + ' ' : ''}wishes
           </button>
-
-          <details className="card">
-            <summary><b>How do I get my Amazon list link?</b></summary>
-            <ol className="hint" style={{ paddingLeft: 20, marginTop: 8 }}>
-              <li>In the Amazon app, tap the person icon, then <b>Your Lists</b>, and open your list.</li>
-              <li>Tap <b>Invite</b> (or <b>⋯ → Share list</b>) and choose <b>View only</b>.</li>
-              <li>Tap <b>Copy link</b>, come back here and tap <b>Paste from clipboard</b>.</li>
-            </ol>
-            <p className="hint">Private lists can't be read, but "View only" sharing is enough. Nobody else on Amazon will see it.</p>
-          </details>
+          <button type="button" className="link-btn" onClick={() => { setMode('amazon'); setErr(null); setProblem(null); }}>
+            Have an Amazon wish list? Bring the whole list
+          </button>
         </div>
       )}
 
@@ -384,5 +480,58 @@ export function ImportList() {
         </div>
       )}
     </main>
+  );
+}
+
+/** Plain-words fixes when the pasted link isn't a list Boxy can open. */
+function OopsCard({ oops, onOpenAmazon, onShowMe, onAddOne, onLinks }: {
+  oops: Oops; onOpenAmazon: () => void; onShowMe: (step: number) => void; onAddOne: (url: string) => void; onLinks: (urls: string[]) => void;
+}) {
+  const openAmazon = (
+    <a className="btn btn-soft btn-block" href={AMAZON_LISTS} target="_blank" rel="noopener noreferrer" onClick={onOpenAmazon}>
+      <Icon name="ext" size={20} stroke={2.4} /> Open Amazon Lists
+    </a>
+  );
+  if (oops.kind === 'one') {
+    return (
+      <div className="card oops" role="alert">
+        <div className="row" style={{ alignItems: 'center' }}><span className="oops-icon oops-bow"><Icon name="gift" /></span><b>That's one item, not your whole list</b></div>
+        <p className="hint">You copied a link to a single thing. Add just that, or get the link to the whole list?</p>
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => onAddOne(oops.url)}>Add just this</button>
+          <button type="button" className="btn btn-soft" style={{ flex: 1 }} onClick={() => onShowMe(1)}>Get the list</button>
+        </div>
+      </div>
+    );
+  }
+  if (oops.kind === 'private') {
+    return (
+      <div className="card oops" role="alert">
+        <div className="row" style={{ alignItems: 'center' }}><span className="oops-icon oops-ribbon"><Icon name="eye" /></span><b>Amazon is keeping that list private</b></div>
+        <p className="hint">Boxy can only open a list shared with a link. In Amazon, open the list and tap:</p>
+        <p className="tap-chain"><Tap>Invite</Tap> <Icon name="back" size={16} style={{ transform: 'rotate(180deg)' }} /> <Tap>View only</Tap> <Icon name="back" size={16} style={{ transform: 'rotate(180deg)' }} /> <Tap kind="plain">Copy link</Tap></p>
+        {openAmazon}
+      </div>
+    );
+  }
+  if (oops.kind === 'notamazon') {
+    return (
+      <div className="card oops" role="alert">
+        <div className="row" style={{ alignItems: 'center' }}><span className="oops-icon oops-bow"><Icon name="link" /></span><b>That link isn't from Amazon</b></div>
+        <p className="hint">Boxy can bring over whole lists from Amazon. For other stores, add the items one link at a time.</p>
+        <div className="row" style={{ gap: 8 }}>
+          {oops.urls.length === 1
+            ? <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => onAddOne(oops.urls[0])}>Add this item</button>
+            : <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => onLinks(oops.urls)}>Add these {oops.urls.length} items</button>}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="card oops" role="alert">
+      <div className="row" style={{ alignItems: 'center' }}><span className="oops-icon oops-grape"><Icon name="copy" /></span><b>Nothing copied yet</b></div>
+      <p className="hint">Go back to Amazon and tap <b>Copy link</b> on the share screen. Boxy will be right here.</p>
+      {openAmazon}
+    </div>
   );
 }
