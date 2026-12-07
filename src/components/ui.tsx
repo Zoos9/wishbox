@@ -189,7 +189,8 @@ const PICTURES: [RegExp, string][] = [
   [/\b(camera|polaroid)s?\b/, '📷'], [/\b(watch|clock)(es)?\b/, '⌚'], [/\b(shoes?|sneakers?|boots?|slippers?)\b/, '👟'],
   [/\b(shirt|sweater|hoodie|jacket|coat|pajamas?|scarf|hat|gloves?|dress)s?\b/, '🧥'], [/\b(bike|bicycle|scooter)s?\b/, '🚲'],
   [/\b(ball|football|soccer|basketball)s?\b/, '⚽'], [/\b(art|paint|crayons?|markers?|pencils?|sketch)\b/, '🎨'],
-  [/\b(kitchen|pan|pot|oven|knife|cook|baking)s?\b/, '🍳'], [/\b(plant|garden|flowers?|seeds?)s?\b/, '🪴'],
+  // Plants before kitchen things, so a "plant pot" gets a plant, not a frying pan.
+  [/\b(plant|planter|garden|flowers?|seeds?)s?\b/, '🪴'], [/\b(kitchen|pan|pot|oven|knife|cook|baking)s?\b/, '🍳'],
   [/\b(candle|perfume|lotion|spa|bath)s?\b/, '🕯️'], [/\b(jewel|necklace|ring|bracelet|earrings?)\w*\b/, '💍'],
   [/\b(phone|tablet|ipad|laptop|computer)s?\b/, '📱'], [/\b(music|guitar|piano|ukulele|drum)s?\b/, '🎸'],
   [/\b(class|lesson|tickets?|concert|trip|experience|day off|massage)s?\b/, '🎟️'], [/\b(chocolate|candy|sweets|snacks?|cookies?)\b/, '🍫'],
