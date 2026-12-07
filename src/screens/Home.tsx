@@ -16,6 +16,22 @@ const INSTALL_SEEN = 'wishbox-install-seen';
 const BDAY_ASKED = 'wishbox-birthday-asked';
 
 const PASTE_NO = 'wishbox-paste-card-no';
+const SHARE_TIP = 'wishbox-share-tip-seen';
+
+/** Installed on Android, Wishbox is in every store's Share list. Say so once. */
+function ShareTip({ onHide }: { onHide: () => void }) {
+  const hide = () => { localStorage.setItem(SHARE_TIP, '1'); onHide(); };
+  return (
+    <div className="card paste-card" role="region" aria-label="Tip">
+      <Boxy size={48} mood="wow" />
+      <div className="grow">
+        <b>Shopping? Send things straight here</b>
+        <small>In any store app tap <b>Share</b>, then <b>Wishbox</b>. It opens ready to add.</small>
+      </div>
+      <button type="button" className="btn btn-small btn-primary" onClick={hide}>Got it</button>
+    </div>
+  );
+}
 // Shown once per app launch, and again each time they come back from another app.
 let pasteShownThisLaunch = false;
 
@@ -44,7 +60,7 @@ function PasteCard({ onHide }: { onHide: () => void }) {
       <Boxy size={48} mood="peek" />
       <div className="grow">
         <b>Copied something from a store?</b>
-        <small>Boxy can add it to your list.</small>
+        <small>In a store app tap Share, then Copy. Come back here and tap Add it.</small>
       </div>
       <button type="button" className="btn btn-small btn-primary" onClick={paste}>Add it</button>
       <button type="button" className="icon-btn close-x" aria-label="Not now" onClick={() => {
@@ -89,6 +105,7 @@ export function Home() {
   const [installCard, setInstallCard] = useState(() => isMobile() && !isStandalone() && !localStorage.getItem(INSTALL_SEEN));
   const [askBday, setAskBday] = useState(() => !localStorage.getItem(BDAY_ASKED));
   const [pasteCard, setPasteCard] = usePasteCard(installCard);
+  const [shareTip, setShareTip] = useState(() => canShareInto() && !localStorage.getItem(SHARE_TIP));
   if (!data || !me) return null;
   const uid = session!.user.id;
   const live = data.items.filter((i) => !i.deleted_at);
@@ -232,6 +249,7 @@ export function Home() {
         )}
 
         {pasteCard && !installCard && <PasteCard onHide={() => setPasteCard(false)} />}
+        {shareTip && <ShareTip onHide={() => setShareTip(false)} />}
 
         {needs.length > 0 && (
           <section className="list" style={{ gap: 10 }}>

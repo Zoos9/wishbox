@@ -359,7 +359,10 @@ html.big-text { zoom: 1.15; }
 .oops-bow { background: var(--bow-soft); color: #6B4A00; }
 .oops-ribbon { background: var(--ribbon-soft); color: #8A2A1C; }
 .oops-grape { background: var(--grape-soft); color: var(--grape-dark); }
-.paste-card { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; box-shadow: inset 0 0 0 3px var(--grape); }
+.paste-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px; box-shadow: inset 0 0 0 3px var(--grape); position: relative; }
+.paste-card .grow { flex: 1 1 160px; padding-right: 36px; }
+.paste-card > .btn { flex: 1 1 100%; }
+.paste-card .close-x { position: absolute; top: 6px; right: 6px; }
 .paste-card b { display: block; font-size: 15px; line-height: 1.25; }
 .paste-card small { display: block; color: var(--muted); font-weight: 600; font-size: 13px; }
 .added-done { padding-top: 40px; }
@@ -401,3 +404,10 @@ html.big-text { zoom: 1.15; }
   .ring { animation: ringpulse 1.4s ease-in-out infinite alternate; }
 }
 @keyframes ringpulse { from { box-shadow: 0 0 0 4px var(--white), 0 0 0 7px var(--ribbon); } to { box-shadow: 0 0 0 4px var(--white), 0 0 0 10px rgba(255,107,87,.55); } }
+.dupe-card { background: var(--bow-soft); color: #4A3300; }
+.dupe-card .btn { flex-shrink: 0; }
+.add-tip { margin: 0; }
+.small-link { font-size: 14px; align-self: center; min-height: 40px; }
+.steps-again { padding: 0; }
+.steps-again summary { padding: 14px 16px; cursor: pointer; min-height: 44px; box-sizing: border-box; }
+.steps-again .guide-steps { padding-top: 4px; }

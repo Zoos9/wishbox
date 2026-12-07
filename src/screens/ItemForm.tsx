@@ -6,9 +6,12 @@ import { tintFor } from '../components/ItemCard';
 import { back, findUrl, go, queryParam, storeFromUrl, titleFromUrl } from '../lib';
 import type { Item, Occasion } from '../types';
 import { nextOccasion, OCCASION_LABEL } from '../needs';
-import { sameKey } from '../share';
+import { focusOnMount } from '../components/AmazonGuide';
+import { amazonish, asinOf, canShareInto, cleanAmazonUrl, sameKey } from '../share';
 
-interface Unfurled { title?: string; image?: string; price?: number; store?: string }
+const LAST_FOR = 'wishbox-last-for';
+
+interface Unfurled { title?: string; image?: string; price?: number; store?: string; finalUrl?: string }
 
 async function unfurl(url: string): Promise<Unfurled> {
   const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000));
@@ -29,8 +32,15 @@ export function ItemForm({ editId }: { editId?: string }) {
   // A kid with their own login adds to their kid list, not an adult list.
   const myKid = people.find((p) => p.kind === 'k' && p.shielded);
 
-  const [target, setTarget] = useState<string>(() =>
-    editing ? (editing.kid_id ? 'k:' + editing.kid_id : 'me') : kidParam ? 'k:' + kidParam : myKid ? myKid.key : 'me');
+  const [target, setTargetRaw] = useState<string>(() => {
+    if (editing) return editing.kid_id ? 'k:' + editing.kid_id : 'me';
+    if (kidParam) return 'k:' + kidParam;
+    if (myKid) return myKid.key;
+    // Shared from a store: whoever they added for last time (a parent shopping for a kid).
+    const last = queryParam('via') ? localStorage.getItem(LAST_FOR) : null;
+    return last && last !== 'me' && managedKids.some((k) => k.key === last) ? last : 'me';
+  });
+  const setTarget = (t: string) => { setTargetRaw(t); localStorage.setItem(LAST_FOR, t); };
   const [url, setUrl] = useState(editing?.url ?? queryParam('url') ?? '');
   const idea = editing ? null : queryParam('idea');
   const [title, setTitle] = useState(editing?.title ?? idea ?? queryParam('title') ?? '');
@@ -63,8 +73,9 @@ export function ItemForm({ editId }: { editId?: string }) {
     const link = findUrl(raw);
     if (!link || link === lastLooked.current) return;
     lastLooked.current = link;
-    setUrl(link);
-    setEntry(link);
+    const tidy = cleanAmazonUrl(link);
+    setUrl(tidy);
+    setEntry(tidy);
     const guessStore = storeFromUrl(link);
     const guessTitle = titleFromUrl(link);
     if (!store) setStore(guessStore);
@@ -72,6 +83,8 @@ export function ItemForm({ editId }: { editId?: string }) {
     setFound(null);
     try {
       const info = await unfurl(link);
+      // a.co short links: keep the real product page, so the same thing is spotted next time.
+      if (info.finalUrl && amazonish(info.finalUrl) && asinOf(info.finalUrl)) setUrl(cleanAmazonUrl(info.finalUrl));
       if (info.title) setTitle((t) => t || info.title!.slice(0, 200));
       else if (sharedTitle || guessTitle) setTitle((t) => t || sharedTitle || guessTitle);
       if (info.image) setImage((i) => i || info.image!);
@@ -205,14 +218,16 @@ export function ItemForm({ editId }: { editId?: string }) {
       <main className="screen no-nav">
         <div className="empty added-done">
           <Boxy size={120} mood="wow" bounce />
-          <h2>Added to {done.whose}!</h2>
+          <h2 tabIndex={-1} ref={focusOnMount}>Added to {done.whose === 'my list' ? 'your list' : done.whose}!</h2>
           <p className="clamp2"><b>{done.title}</b></p>
-          <p>Go back to the store and share the next one whenever you like.</p>
+          <p>{via === 'share'
+            ? 'Next one? In the store tap Share, then Wishbox.'
+            : 'Next one? In the store tap Share, then Copy. Come back and tap Add it.'}</p>
         </div>
         <div className="list" style={{ gap: 10 }}>
           <button type="button" className="btn btn-primary btn-block"
             onClick={() => window.location.replace(window.location.pathname + '#/' + done.listPath + '?new=' + done.id)}>
-            See {done.whose === 'my list' ? 'my list' : done.whose}
+            See {done.whose === 'my list' ? 'your list' : done.whose}
           </button>
           <button type="button" className="btn btn-white btn-block" onClick={() => go('')}>Done</button>
         </div>
@@ -231,7 +246,7 @@ export function ItemForm({ editId }: { editId?: string }) {
       <form onSubmit={(e) => save(e)} className="list" style={{ gap: 16 }}>
         {!editing && managedKids.length > (myKid ? 1 : 0) && (
           <div className="field">
-            <span className="label">This wish is for</span>
+            <span className="label">Who's it for?</span>
             <div className="seg" role="radiogroup" aria-label="Whose list">
               {!myKid && <button type="button" role="radio" aria-checked={target === 'me'} onClick={() => setTarget('me')}>Me</button>}
               {managedKids.map((k) => (
@@ -269,6 +284,13 @@ export function ItemForm({ editId }: { editId?: string }) {
               )}
             </div>
             {!url && (
+              <p className="hint add-tip">
+                {canShareInto()
+                  ? <>Shopping in a store app? Tap <b>Share</b>, then <b>Wishbox</b>.</>
+                  : <>Shopping in a store app? Tap <b>Share</b>, then <b>Copy</b>. Come back here and tap <b>Paste</b>.</>}
+              </p>
+            )}
+            {!url && (
               <button type="button" className="link-btn" style={{ alignSelf: 'flex-start', padding: 0 }}
                 onClick={() => go(target.startsWith('k:') ? 'import?kid=' + target.slice(2) : 'import')}>
                 Lots of links or an Amazon list? Import them
@@ -284,7 +306,7 @@ export function ItemForm({ editId }: { editId?: string }) {
               <div className="grow">
                 <b>{looking ? 'Boxy is reading the page…' : found === 'yes' ? 'Found it!' : found === 'named' ? 'Got it!' : 'Got the link'}</b>
                 <p className="hint">{looking ? 'One sec.'
-                  : found === 'yes' ? 'Check the name and price (sale prices change).'
+                  : found === 'yes' ? 'Check the name and price.'
                     : found === 'named' ? "Add the price if you know it. It's fine to leave it blank."
                       : "That store didn't share its details, so type what it is."}</p>
                 {quick && !looking && url && <small className="from-store">from {store || storeFromUrl(url)}</small>}
@@ -311,9 +333,10 @@ export function ItemForm({ editId }: { editId?: string }) {
         )}
 
         {dupe && (
-          <div className="note-card" role="status">
-            <Icon name="check" size={22} />
-            <span className="grow">This is already on {targetName}. You can still add it again.</span>
+          <div className="note-card dupe-card" role="status">
+            <Icon name="gift" size={24} />
+            <span className="grow">{targetName === 'my list' ? 'You already wished for this.' : `This is already on ${targetName}.`}</span>
+            <a className="btn btn-small btn-white" href={'#/' + (targetKid && targetKid !== myKid?.id ? 'k/' + targetKid : 'me') + '?new=' + dupe.id}>See it</a>
           </div>
         )}
 

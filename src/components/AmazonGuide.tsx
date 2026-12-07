@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { Boxy, Icon } from './ui';
 import type { Phone } from '../share';
 
-/** Opens the Amazon app on Your Lists when it's installed (else the Amazon website). */
+/** Amazon's Your Lists page. Depending on the phone it opens in the Amazon app or the website (sign in if asked). */
 export const AMAZON_LISTS = 'https://www.amazon.com/hz/wishlist/ls';
+
+/** Move screen-reader and keyboard focus to a heading when it first appears (stable, so it runs once). */
+export function focusOnMount(el: HTMLElement | null) { el?.focus({ preventScroll: true }); }
 
 /** A little picture of the button to tap, so nobody has to guess what "Invite" looks like. */
 export function Tap({ children, kind = 'amazon' }: { children: React.ReactNode; kind?: 'amazon' | 'plain' | 'wishbox' }) {
@@ -15,17 +18,17 @@ const invite = <Tap><Icon name="users" size={15} stroke={2.6} /> Invite</Tap>;
 /** Step 4: what to tap on the share screen. */
 function lastStep(phone: Phone, shareInto: boolean) {
   if (phone === 'android' && shareInto) {
-    return { text: <>Tap <Tap kind="wishbox">Wishbox</Tap> in the share list. Don't see it? Tap <b>Copy link</b> and come back.</> };
+    return { text: <>Tap <b>More</b> (or <b>Share</b>), then <Tap kind="wishbox">Wishbox</Tap></>, more: "Don't see Wishbox? Tap Copy link instead and come back here." };
   }
-  return { text: <>Tap <Tap kind="plain"><Icon name="copy" size={15} stroke={2.4} /> Copy link</Tap> (or <b>Copy</b>), then come back here</> };
+  return { text: <>Tap <Tap kind="plain"><Icon name="copy" size={15} stroke={2.4} /> Copy link</Tap>, then come back here</>, more: '' };
 }
 
 export function AmazonSteps({ phone, shareInto, onOpen, onShowMe }: {
   phone: Phone; shareInto: boolean; onOpen: () => void; onShowMe: (step: number) => void;
 }) {
   const rows = [
-    { text: <>Open your list and tap {invite}</>, more: 'On the Amazon website it says Send list to others.' },
-    { text: <>Choose <Tap>View only</Tap></>, more: 'Only people with the link can look. Nobody can change your list.' },
+    { text: <>Open your list and tap {invite}</>, more: "On a computer it's called Send list to others." },
+    { text: <>Choose <Tap>View only</Tap></>, more: 'Only people with the link can see it.' },
     lastStep(phone, shareInto),
   ];
   return (
@@ -34,6 +37,7 @@ export function AmazonSteps({ phone, shareInto, onOpen, onShowMe }: {
         <span className="step-n">1</span>
         <div className="grow list" style={{ gap: 8 }}>
           <b>Open your Amazon lists</b>
+          <small className="guide-more" style={{ marginTop: -4 }}>Opens Amazon. Sign in if it asks.</small>
           <a className="btn btn-primary btn-block" href={AMAZON_LISTS} target="_blank" rel="noopener noreferrer" onClick={onOpen}>
             <Icon name="ext" size={20} stroke={2.4} /> Open Amazon Lists
           </a>
@@ -44,7 +48,7 @@ export function AmazonSteps({ phone, shareInto, onOpen, onShowMe }: {
           <span className="step-n">{i + 2}</span>
           <div className="grow">
             <span className="guide-text">{r.text}</span>
-            {'more' in r && r.more && <small className="guide-more">{r.more}</small>}
+            {r.more && <small className="guide-more">{r.more}</small>}
             <button type="button" className="show-me" onClick={() => onShowMe(i + 1)} aria-label={`Show step ${i + 2} in a picture`}>
               <Icon name="eye" size={16} /> Show me
             </button>
@@ -130,37 +134,41 @@ function Pic({ step, phone, shareInto }: { step: number; phone: Phone; shareInto
 }
 
 const TITLES = (phone: Phone, shareInto: boolean) => [
-  { h: 'Find your lists', p: <>In the Amazon app, tap the <b>person icon</b> at the bottom, then <b>Your Lists</b>. The Open Amazon Lists button does this for you.</> },
-  { h: 'Open your list and tap Invite', p: <>It's at the top of your list. On some phones it's under <b>···</b> as <b>Share list</b>, or <b>Send list to others</b> on the website.</> },
-  { h: 'Choose View only', p: <>That lets family see the list from the link. It stays hidden from everyone else, and nobody can change it.</> },
+  { h: 'Find your lists', p: <>In the Amazon app, tap the <b>person icon</b> at the bottom, then <b>Your Lists</b>. Or tap <b>Open Amazon Lists</b> in Wishbox.</> },
+  { h: 'Open your list and tap Invite', p: <>Invite is at the top of your list. On a computer it's called <b>Send list to others</b>.</> },
+  { h: 'Choose View only', p: <>Only people with the link can see your list, and nobody else can change it.</> },
   phone === 'android' && shareInto
-    ? { h: 'Tap Wishbox', p: <>Wishbox opens and starts unpacking your list. No copying needed. If Wishbox isn't in the list, tap <b>Copy link</b> and come back here.</> }
-    : { h: 'Tap Copy link, then come back', p: <>Some phones just say <b>Copy</b>. Then switch back to Wishbox and tap <b>Paste my list link</b>.</> },
+    ? { h: 'Tap More, then Wishbox', p: <>Wishbox opens and starts unpacking your list. No copying needed. If Wishbox isn't there, tap <b>Copy link</b> and come back here.</> }
+    : { h: 'Tap Copy link, then come back', p: <>Some phones just say <b>Copy</b>. Then switch back to Wishbox and tap <b>Bring my list in</b>.</> },
 ];
 
-export function PictureSteps({ start, phone, shareInto, onClose }: { start: number; phone: Phone; shareInto: boolean; onClose: () => void }) {
+export function PictureSteps({ start, phone, shareInto, onClose, onCopied }: {
+  start: number; phone: Phone; shareInto: boolean; onClose: () => void; onCopied: () => void;
+}) {
   const [i, setI] = useState(start);
   const steps = TITLES(phone, shareInto);
   const s = steps[i];
   return (
-    <div className="pictures" role="dialog" aria-modal="true" aria-label="How to get your Amazon list link">
+    <section className="pictures" aria-label="How to get your Amazon list link">
       <div className="pictures-top">
         <button type="button" className="link-btn" onClick={onClose}>Close</button>
-        <div className="dots" aria-label={`Step ${i + 1} of ${steps.length}`}>
+        <div className="dots" role="img" aria-label={`Step ${i + 1} of ${steps.length}`}>
           {steps.map((_, k) => <span key={k} className={k === i ? 'on' : k < i ? 'past' : ''} />)}
         </div>
         <span style={{ width: 56 }} />
       </div>
       <p className="pictures-kicker">Step {i + 1} of {steps.length} · in the Amazon app</p>
-      <h2>{s.h}</h2>
+      <h2 tabIndex={-1} ref={focusOnMount} key={i}>{s.h}</h2>
       <Pic step={i} phone={phone} shareInto={shareInto} />
       <p className="hint" style={{ fontSize: 15 }}>{s.p}</p>
       <div className="row" style={{ marginTop: 'auto', gap: 10 }}>
         {i > 0 && <button type="button" className="btn btn-soft" style={{ flex: 1 }} onClick={() => setI(i - 1)}>Back</button>}
         {i < steps.length - 1
           ? <button type="button" className="btn btn-primary" style={{ flex: 2 }} onClick={() => setI(i + 1)}>Next</button>
-          : <button type="button" className="btn btn-primary" style={{ flex: 2 }} onClick={onClose}>Got it</button>}
+          : phone === 'android' && shareInto
+            ? <button type="button" className="btn btn-primary" style={{ flex: 2 }} onClick={onClose}>Got it</button>
+            : <button type="button" className="btn btn-primary" style={{ flex: 2 }} onClick={onCopied}>I copied it</button>}
       </div>
-    </div>
+    </section>
   );
 }
