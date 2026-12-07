@@ -4,6 +4,8 @@ import { must, useStore } from '../store';
 import { Avatar, BirthdayPicker, ColorPick, Header, Icon, Nav, Sheet, useConfirm } from '../components/ui';
 import { back, go } from '../lib';
 import { copySigninPass } from '../pass';
+import { getAppearance, setAppearance } from '../appearance';
+import type { Appearance } from '../appearance';
 
 const BIG_TEXT = 'wishbox-big-text';
 export function bigText(): boolean {
@@ -30,6 +32,7 @@ export function Family() {
   const [pinFor, setPinFor] = useState<{ id: string; name: string } | null>(null);
   const [famName, setFamName] = useState(data?.family.name ?? '');
   const [big, setBig] = useState(bigText());
+  const [look, setLook] = useState<Appearance>(getAppearance());
   if (!data || !me) return null;
   const uid = session!.user.id;
   const isAdmin = data.members.some((m) => m.user_id === uid && m.role === 'admin');
@@ -171,6 +174,18 @@ export function Family() {
           <span className="grow"><b>Bigger text</b><small>Makes everything in Wishbox a bit larger</small></span>
           <span className={'switch' + (big ? ' on' : '')} aria-hidden="true"><i /></span>
         </button>
+        <div className="option look">
+          <span className="option-icon"><Icon name="moon" /></span>
+          <span className="grow">
+            <b id="look-label">Light or dark</b>
+            <small>{look === 'auto' ? 'Follows your phone\'s dark mode' : look === 'dark' ? 'Always dark on this phone' : 'Always light on this phone'}</small>
+            <span className="seg look-seg" role="radiogroup" aria-labelledby="look-label">
+              {([['auto', 'Like my phone'], ['light', 'Light'], ['dark', 'Dark']] as [Appearance, string][]).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={look === k} onClick={() => { setLook(k); setAppearance(k); }}>{l}</button>
+              ))}
+            </span>
+          </span>
+        </div>
         <a className="btn btn-white btn-block" href="#/install" onClick={() => copySigninPass()}><Icon name="phone" /> Put Wishbox on your home screen</a>
         <button className="btn btn-white btn-block" onClick={async () => { await supabase.auth.signOut(); go(''); }}><Icon name="out" /> Sign out</button>
         <p className="hint center">Wishbox · made for the {data.family.name.replace(/^the\s+/i, '')}</p>

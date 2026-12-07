@@ -1,0 +1,111 @@
+/* ================= Dark mode =================
+   On when the phone is in dark mode (or "Look: Dark" in Me & family): index.html and
+   appearance.ts put class="dark" on <html>. Same brand, same festive outfits, just after dark:
+   cards are deep grape instead of white, text is soft lavender-white, and the bright brand
+   colours (Ribbon, Bow, Mint, Grape) stay bright so Boxy and the buttons still pop. */
+
+html.dark {
+  color-scheme: dark;
+  --ground: #13102A;
+  --surface: #221C42;
+  --ink: #F3F0FF;
+  --ink-soft: #CEC8EC;
+  --label: #DCD6F7;
+  --muted: #ABA3D3;
+  --line: #3E3570;
+  --placeholder: #7D75A8;
+
+  --grape-soft: #30266A;
+  --grape-dark: #CDBFFF;      /* text on grape-soft */
+  --grape-text: #B5A4FF;      /* links, active tab */
+  --grape-shadow: #241675;
+  --ribbon-soft: #4E2338;
+  --ribbon-ink: #FFB7AB;
+  --bow-soft: #433314;
+  --bow-ink: #FFD978;
+  --note-ink: #FFE2A0;
+  --mint: #63D9B2;
+  --mint-soft: #133B31;
+
+  --spot: #322872;            /* the dark "feature" cards (countdowns, banners) */
+  --spot-sub: #D9D3F2;
+  --hero-night: #1D1740;
+  --seg-on: #5B3FD6;
+  --toast-bg: #EDE8FF;
+  --toast-ink: #1E1838;
+  --hero-sub: #CEC8EC;
+
+  --danger: #FF8A7E;
+  --danger-line: #6A2A26;
+  --error-bg: #46201D;
+  --error-ink: #FFC2B9;
+  --gone-bg: #2C2747;
+  --gone-ink: #B9B3D6;
+  --option-on: #2A2252;
+  --occ-xmas-bg: #163D2E;
+  --occ-xmas-ink: #9FE3C1;
+  --dots-past: #6650C9;
+  --amz-bg: #12304D;
+  --amz-ink: #A9D2FF;
+  --amz-line: #2F5E8E;
+  --plain-bg: #2C2747;
+  --plain-line: #4A4470;
+  --nav-shadow: rgba(0, 0, 0, .45);
+  --snow-dot: #2A2352;
+  --pine: #1C5E46;
+  --pine-dark: #0B2E22;
+}
+
+/* Boxy and friends keep their dark outlines; a soft rim keeps them from melting into the night. */
+html.dark .boxy { filter: drop-shadow(0 0 1px rgba(243, 240, 255, .55)); }
+
+/* Wish pictures: pastel tiles turn into gentle tinted tiles. Real product photos keep a white backing. */
+html.dark .thumb { background: color-mix(in oklab, var(--tint, var(--grape-soft)) 34%, var(--surface)); color: var(--ink); }
+html.dark .big-img { background: color-mix(in oklab, var(--tint, var(--grape-soft)) 34%, var(--surface)) !important; color: var(--ink); }
+html.dark .big-img.has-photo { background: var(--white) !important; }
+
+/* Raised things that sat on white now get a hairline so they read as cards. */
+html.dark .nav { box-shadow: 0 -1px 0 var(--line), 0 -10px 30px var(--nav-shadow); }
+html.dark .sheet { box-shadow: 0 -1px 0 var(--line); }
+html.dark .sheet-wrap { background: rgba(5, 3, 15, .65); }
+html.dark .sheet-close { box-shadow: 0 2px 10px rgba(0, 0, 0, .5), inset 0 0 0 1.5px var(--line); }
+html.dark .toast { box-shadow: 0 8px 24px rgba(0, 0, 0, .55); }
+html.dark .countdown, html.dark .occasion:not(.occasion-bday), html.dark .banner { box-shadow: inset 0 0 0 1.5px rgba(181, 164, 255, .22); }
+
+/* Buttons */
+html.dark .btn-white { box-shadow: inset 0 0 0 2px var(--line); }
+html.dark .btn-ribbon { box-shadow: 0 4px 0 #0A0818; }
+html.dark .nav-add { box-shadow: 0 6px 0 #0A0818; }
+html.dark .nav-add:active { box-shadow: 0 3px 0 #0A0818; }
+html.dark .swatch { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .14); }
+html.dark .swatch.on { box-shadow: inset 0 0 0 3px var(--white), 0 0 0 2px var(--grape-text); }
+
+/* Mint as a fill (on switches, "Bought" in Shopping) keeps dark text so it stays readable. */
+html.dark .tracker button[aria-checked="true"] { color: #08261D; }
+html.dark .switch i { background: var(--white); }
+
+/* Bits that were white-ish see-through on a pale page */
+html.dark .taken { background: rgba(255, 255, 255, .04); }
+html.dark .close-x { background: rgba(255, 255, 255, .08); color: var(--ink); }
+html.dark .paste-card .close-x { background: none; }
+html.dark .covered-chip { background: var(--surface); }
+html.dark .occasion-bday .occasion-num { background: var(--ribbon); color: var(--night); }
+html.dark .avatar-ring, html.dark .me-btn .avatar { box-shadow: 0 0 0 3px var(--surface); }
+
+/* Christmas: the snowy bits stay snowy; the striped edges use cream instead of bright white. */
+html.dark .cane-strip { background: repeating-linear-gradient(-45deg, var(--holly) 0 12px, #F3EEDD 12px 24px); }
+html.dark body[data-theme="christmas"] .top-festive { border-image: repeating-linear-gradient(-45deg, var(--holly) 0 8px, #F3EEDD 8px 16px) 6; }
+html.dark body[data-theme="christmas"] .nav-add { box-shadow: 0 5px 0 #0A0818, inset -8px -8px 0 rgba(0, 0, 0, .12); }
+html.dark body[data-theme="christmas"] .nav-tab.on { color: #7FE0BF; }
+html.dark .hero-christmas .top-sub { color: #CDEBDD; }
+html.dark .theme-badge { box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 0 0 1.5px var(--line); }
+
+/* Birthday and anytime heroes keep their bright party colours; just tone the birthday a touch. */
+html.dark .hero-birthday { background-color: #E85A47; }
+html.dark .party-count { box-shadow: 0 4px 0 #0A0818; }
+
+/* The Amazon walkthrough's pretend phone stays a light-mode phone, like the photos in the guide. */
+html.dark .mock { border-color: #4A4470; }
+
+/* Form controls the browser draws itself (date pickers, selects) follow along. */
+html.dark select.input, html.dark input[type="date"].input { color-scheme: dark; }

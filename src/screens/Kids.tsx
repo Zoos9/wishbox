@@ -129,7 +129,7 @@ export function KidSettings({ kidId }: { kidId: string }) {
                 <Avatar name={p?.display_name ?? '?'} color={p?.color ?? '#EEE'} size={36} />
                 <b className="grow">{p?.display_name ?? 'Someone'}{m.user_id === uid ? ' (you)' : ''}</b>
                 {iManage && (on
-                  ? (managerIds.length > 1 && <button className="link-btn" style={{ color: '#B3261E' }} disabled={busy}
+                  ? (managerIds.length > 1 && <button className="link-btn" style={{ color: 'var(--danger)' }} disabled={busy}
                       onClick={async () => {
                         const self = m.user_id === uid;
                         const who = p?.display_name ?? 'them';

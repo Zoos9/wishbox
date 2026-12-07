@@ -23,11 +23,11 @@
 /* ---------- app-wide Christmas ---------- */
 body[data-theme="christmas"] {
   background-color: var(--ground);
-  background-image: radial-gradient(circle at 30% 40%, #E4DEFA 0 2px, transparent 3px), radial-gradient(circle at 75% 80%, #E4DEFA 0 1.5px, transparent 2.5px);
+  background-image: radial-gradient(circle at 30% 40%, var(--snow-dot) 0 2px, transparent 3px), radial-gradient(circle at 75% 80%, var(--snow-dot) 0 1.5px, transparent 2.5px);
   background-size: 80px 80px, 64px 64px;
 }
 .xmas-hero {
-  background-color: var(--night); color: var(--white);
+  background-color: var(--hero-night); color: var(--white);
   margin: calc(-18px - var(--safe-t)) -18px 0; padding: calc(18px + var(--safe-t)) 18px 0;
   border-radius: 0 0 30px 30px; display: flex; flex-direction: column; gap: 4px; overflow: hidden;
 }
@@ -56,7 +56,7 @@ body[data-theme="christmas"] .nav-add::before {
 body[data-theme="christmas"] .nav-tab.on { color: var(--pine); }
 
 .person { position: relative; }
-.theme-badge { position: absolute; top: 38px; left: 40px; width: 24px; height: 24px; padding: 2px; border-radius: 50%; background: var(--white); box-shadow: 0 1px 3px rgba(30,24,56,.25); }
+.theme-badge { position: absolute; top: 38px; left: 40px; width: 24px; height: 24px; padding: 2px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(30,24,56,.25); }
 
 /* ---------- list outfits ---------- */
 .hero-christmas { background-color: var(--pine); border-radius: 0; padding-bottom: 18px; }
@@ -69,7 +69,7 @@ body[data-theme="christmas"] .nav-tab.on { color: var(--pine); }
 .list-christmas .chip:not(.chip-open) { border-radius: 6px 999px 999px 6px; padding-left: 22px; position: relative; }
 .list-christmas .chip:not(.chip-open)::before {
   content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px;
-  border-radius: 50%; background: var(--white); box-shadow: inset 0 0 0 2px currentColor;
+  border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px currentColor;
 }
 
 .hero-birthday {
@@ -84,8 +84,8 @@ body[data-theme="christmas"] .nav-tab.on { color: var(--pine); }
 .hero-birthday .top-sub { color: #3A1712; font-weight: 800; }
 .bunting { display: block; width: calc(100% + 36px); height: 40px; margin: 0 -18px 2px; }
 .party-row { display: flex; align-items: flex-end; gap: 4px; }
-.party-count { flex: 1; min-width: 0; background: var(--white); border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 4px 0 var(--night); align-self: center; }
-.party-count b { font-family: var(--head); font-weight: 700; font-size: 26px; line-height: 1.05; color: var(--grape); }
+.party-count { flex: 1; min-width: 0; background: var(--surface); border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 4px 0 var(--night); align-self: center; }
+.party-count b { font-family: var(--head); font-weight: 700; font-size: 26px; line-height: 1.05; color: var(--grape-text); }
 .party-count span { font-size: 14px; font-weight: 800; }
 .party-row .boxy { margin: 0 -8px -10px -14px; flex-shrink: 0; }
 .list-birthday .seg button[aria-pressed="true"] { background: var(--grape); }
@@ -100,7 +100,7 @@ body[data-theme="christmas"] .sheet-grip { background: var(--holly); }
 
 /* The sign-in / invite screen dresses up too: it's the first thing new family members see. */
 .welcome-xmas {
-  background-color: var(--night); padding-top: 0; overflow: hidden;
+  background-color: var(--hero-night); padding-top: 0; overflow: hidden;
   background-image:
     radial-gradient(circle at 20% 30%, rgba(255,255,255,.9) 0 2px, transparent 3px),
     radial-gradient(circle at 70% 60%, rgba(255,255,255,.7) 0 1.5px, transparent 2.5px),

@@ -153,6 +153,7 @@ const paths: Record<string, ReactNode> = {
   import: <><path d="M12 3v11M8 10l4 4 4-4" /><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   text: <><path d="M5 7V5h14v2M12 5v14M9 19h6" /></>,
+  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
 };
 
 export function Icon({ name, size = 22, stroke = 2, fill, style }: {
@@ -205,7 +206,7 @@ export function pictureFor(title: string | undefined): string | null {
 export function Thumb({ src, tint, size = 72, title }: { src: string | null; tint: string; size?: number; title?: string }) {
   const pic = pictureFor(title);
   return (
-    <div className="thumb" style={{ width: size, height: size, background: tint }}>
+    <div className="thumb" style={{ width: size, height: size, '--tint': tint } as CSSProperties}>
       {src
         ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
         : pic ? <span aria-hidden="true" style={{ fontSize: size * 0.5, lineHeight: 1 }}>{pic}</span>
