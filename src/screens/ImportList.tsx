@@ -132,10 +132,13 @@ export function ImportList() {
 
   // Arrived with a shared link: start right away (once, even in React's dev double-run).
   const started = useRef(false);
+  // Sent here by a share or the paste card (only counts for that first run, not after Start over).
+  const arrivedFrom = useRef(queryParam('from'));
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    if (text && allUrls(text).length) run(text, mode === 'amazon');
+    if (text && allUrls(text).length) run(text, mode === 'amazon').finally(() => { arrivedFrom.current = null; });
+    else arrivedFrom.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -216,9 +219,10 @@ export function ImportList() {
     // From the Amazon guide, a short link that turned out to be one product: ask what they meant.
     if (guide && listHits === 0 && flat.length === 1 && urls.length === 1) {
       // Shared or pasted from a store (not from this guide): it's just one thing, so open it ready to add.
-      const from = queryParam('from');
+      const from = arrivedFrom.current;
       if (from === 'share' || from === 'paste') {
-        window.location.replace(window.location.pathname + '#/add?url=' + encodeURIComponent(flat[0].url ?? urls[0]) + '&via=' + from);
+        const t = queryParam('t');
+        window.location.replace(window.location.pathname + '#/add?url=' + encodeURIComponent(flat[0].url ?? urls[0]) + (t ? '&t=' + encodeURIComponent(t) : '') + '&via=' + from);
         return;
       }
       setOops({ kind: 'one', url: flat[0].url ?? urls[0] });
@@ -391,8 +395,8 @@ export function ImportList() {
               setErr(null);
               // A whole wish list: go straight to it. Single item links pile up in the tray.
               if (found.some(maybeList) && readyCount === 0) { setText(t); run(t); return; }
-              const have = new Set(allUrls(text));
-              const fresh = found.filter((u) => !have.has(u));
+              const have = new Set(allUrls(text).map((u) => sameKey(u)));
+              const fresh = found.filter((u) => !have.has(sameKey(u)));
               if (!fresh.length) { setErr('That link is already in the list. Copy another one.'); return; }
               setText((old) => (old.trim() ? old.trim() + '\n' : '') + fresh.join('\n'));
               toast(fresh.length === 1 ? 'Got it! Copy another, or tap Find my wishes.' : `Got ${fresh.length} links`);
@@ -570,7 +574,8 @@ function TypeLink({ label, onLink }: { label: string; onLink: (text: string) => 
       <div className="row">
         <input id="type-link" className="input grow" inputMode="url" placeholder="Press and hold, then Paste" value={v}
           onChange={(e) => setV(e.target.value)}
-          onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); setV(t); onLink(t); } }} />
+          onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); setV(t); onLink(t); } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && v.trim()) onLink(v); }} />
         <button type="button" className="btn btn-primary" disabled={!v.trim()} onClick={() => onLink(v)}>Go</button>
       </div>
     </div>

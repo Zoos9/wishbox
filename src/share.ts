@@ -57,7 +57,7 @@ export function cleanAmazonUrl(u: string): string {
   try { const x = new URL(u); return `https://${/amzn\.com$/.test(x.hostname) ? 'www.amazon.com' : x.hostname}/dp/${asin}`; } catch { return u; }
 }
 
-const ID_PARAMS = ['id', 'pid', 'itemid', 'item', 'skuid', 'sku', 'product_id', 'productid', 'variant', 'prodid'];
+const ID_PARAMS = ['preselect', 'id', 'pid', 'itemid', 'item', 'skuid', 'sku', 'product_id', 'productid', 'variant', 'prodid'];
 
 /** Same product? Compare Amazon ASINs, else the link without tracking (but keeping product ids). */
 export function sameKey(u: string | null): string | null {
@@ -88,6 +88,7 @@ export function cleanSharedTitle(text: string | null | undefined): string {
   t = t.replace(/^["'“”‘’\s]+|["'“”‘’\s.!:]+$/g, '').trim();
   // A real product name, not "see" or a store's slogan.
   if (t.length < 8 && t.split(' ').length < 2) return '';
+  if (new RegExp(String.raw`^${STORES}$`, 'i').test(t) || /^(online shopping|shop online)\b/i.test(t)) return '';
   if (/^expect more\.? pay less|^save money\.? live better/i.test(t)) return '';
   return t.slice(0, 200);
 }
@@ -102,8 +103,8 @@ export function routeFor(text: string, via: 'share' | 'paste', title?: string | 
     const idea = cleanSharedTitle(title || text);
     return idea && via === 'share' ? 'add?idea=' + encodeURIComponent(idea) : null;
   }
-  if (urls.length > 1 || maybeList(urls[0])) return 'import?from=' + via + '&text=' + encodeURIComponent(urls.join('\n'));
   const t = cleanSharedTitle(title || text);
+  if (urls.length > 1 || maybeList(urls[0])) return 'import?from=' + via + '&text=' + encodeURIComponent(urls.join('\n')) + (t && urls.length === 1 ? '&t=' + encodeURIComponent(t) : '');
   return 'add?url=' + encodeURIComponent(urls[0]) + (t ? '&t=' + encodeURIComponent(t) : '') + '&via=' + via;
 }
 

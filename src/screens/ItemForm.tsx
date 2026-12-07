@@ -3,6 +3,7 @@ import { supabase } from '../supabase';
 import { must, useStore } from '../store';
 import { Boxy, Icon, Thumb, useConfirm } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
+import { isMobile } from '../pass';
 import { back, findUrl, go, queryParam, storeFromUrl, titleFromUrl } from '../lib';
 import type { Item, Occasion } from '../types';
 import { nextOccasion, OCCASION_LABEL } from '../needs';
@@ -37,7 +38,7 @@ export function ItemForm({ editId }: { editId?: string }) {
     if (kidParam) return 'k:' + kidParam;
     if (myKid) return myKid.key;
     // Shared from a store: whoever they added for last time (a parent shopping for a kid).
-    const last = queryParam('via') ? localStorage.getItem(LAST_FOR) : null;
+    const last = queryParam('via') === 'share' ? localStorage.getItem(LAST_FOR) : null;
     return last && last !== 'me' && managedKids.some((k) => k.key === last) ? last : 'me';
   });
   const setTarget = (t: string) => { setTargetRaw(t); localStorage.setItem(LAST_FOR, t); };
@@ -84,7 +85,7 @@ export function ItemForm({ editId }: { editId?: string }) {
     try {
       const info = await unfurl(link);
       // a.co short links: keep the real product page, so the same thing is spotted next time.
-      if (info.finalUrl && amazonish(info.finalUrl) && asinOf(info.finalUrl)) setUrl(cleanAmazonUrl(info.finalUrl));
+      if (lastLooked.current === link && info.finalUrl && amazonish(info.finalUrl) && asinOf(info.finalUrl)) setUrl(cleanAmazonUrl(info.finalUrl));
       if (info.title) setTitle((t) => t || info.title!.slice(0, 200));
       else if (sharedTitle || guessTitle) setTitle((t) => t || sharedTitle || guessTitle);
       if (info.image) setImage((i) => i || info.image!);
@@ -220,9 +221,11 @@ export function ItemForm({ editId }: { editId?: string }) {
           <Boxy size={120} mood="wow" bounce />
           <h2 tabIndex={-1} ref={focusOnMount}>Added to {done.whose === 'my list' ? 'your list' : done.whose}!</h2>
           <p className="clamp2"><b>{done.title}</b></p>
-          <p>{via === 'share'
+          <p>{canShareInto()
             ? 'Next one? In the store tap Share, then Wishbox.'
-            : 'Next one? In the store tap Share, then Copy. Come back and tap Add it.'}</p>
+            : isMobile()
+              ? 'Next one? In the store tap Share, then Copy. Come back and tap Add it.'
+              : 'Next one? Copy its link, tap + and Paste.'}</p>
         </div>
         <div className="list" style={{ gap: 10 }}>
           <button type="button" className="btn btn-primary btn-block"
