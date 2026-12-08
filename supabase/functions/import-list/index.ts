@@ -1,7 +1,10 @@
 // Reads a shared Amazon wish list and returns every item on it (name, link,
 // photo, price, how many, comment), so a whole list can come into Wishbox in
-// one go. The list must be Public or Shared in Amazon; private lists and bot
-// checks come back as { blocked: true } and the app explains what to do.
+// one go. The list must be Public or Shared in Amazon. When Boxy gets nothing
+// back it says why, honestly: 'private' (Amazon showed a sign-in page or no
+// list), 'robot' (Amazon is busy or blocking us; we already retried once),
+// 'empty' (the list really has nothing on it) or 'unreadable' (the list page
+// opened but Boxy couldn't find the items on it).
 // Only signed-in family members can call it (verify_jwt).
 
 const CORS = {
@@ -87,6 +90,17 @@ async function get(url: URL): Promise<{ url: URL; status: number; html: string }
   throw new Error('too many redirects');
 }
 
+const TRANSIENT = new Set([403, 429, 500, 502, 503, 504]);
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** get(), plus one more try a moment later when Amazon is busy or says "slow down". */
+async function getRetry(url: URL): Promise<{ url: URL; status: number; html: string }> {
+  const first = await get(url);
+  if (!TRANSIENT.has(first.status) && !blockedPage(first.html)) return first;
+  await wait(1500);
+  try { return await get(url); } catch { return first; }
+}
+
 export interface ListItem {
   title: string;
   url: string | null;
@@ -164,6 +178,42 @@ export function parseItems(html: string, base: URL): ListItem[] {
   return out;
 }
 
+/**
+ * Backup reader for list pages laid out differently (grid view, newer layouts):
+ * every wish still has an itemName_ link, so read those one by one.
+ */
+export function parseLoose(html: string, base: URL): ListItem[] {
+  const out: ListItem[] = [];
+  const seen = new Set<string>();
+  const re = /<a\b[^>]*id=["']itemName_([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    if (seen.has(m[1])) continue;
+    seen.add(m[1]);
+    const tag = /<a\b[^>]*>/i.exec(m[0])![0];
+    const title = decode(attr(tag, 'title') ?? m[2]).slice(0, 200);
+    if (!title) continue;
+    let url: string | null = null;
+    const href = attr(tag, 'href');
+    if (href) {
+      try {
+        const u = new URL(decode(href), base);
+        const asin = /\/dp\/([A-Z0-9]{10})/i.exec(u.pathname)?.[1];
+        url = asin ? `${u.origin}/dp/${asin}` : u.toString();
+      } catch { /* ignore */ }
+    }
+    // Photo and price usually sit just before / after the name.
+    const near = html.slice(Math.max(0, m.index - 3000), m.index + 3000);
+    const imgTag = new RegExp(`id=["']itemImage_${m[1].replace(/[^A-Za-z0-9_-]/g, '')}["'][\\s\\S]{0,600}?(<img\\b[^>]*>)`, 'i').exec(near)?.[1];
+    const src = imgTag ? attr(imgTag, 'src') : undefined;
+    const image = src && /^https:\/\//.test(src) && !/no_image|transparent-pixel|grey-pixel/i.test(src) ? bigImage(decode(src)) : null;
+    const after = html.slice(m.index, m.index + 3000);
+    const price = toPrice(/id=["']itemPrice_[^"']*["'][^>]*>[\s\S]{0,200}?class=["']a-offscreen["'][^>]*>([^<]+)</i.exec(after)?.[1]);
+    out.push({ title, url, image, price: price ?? null, quantity: 1, note: null });
+  }
+  return out;
+}
+
 export function nextPage(html: string, base: URL): URL | null {
   const m = /data-a-state=(?:"|')\{(?:&quot;|")key(?:&quot;|"):(?:&quot;|")scrollState(?:&quot;|")\}(?:"|')[^>]*>([\s\S]*?)<\/script>/i.exec(html);
   if (!m) return null;
@@ -181,13 +231,36 @@ function listName(html: string): string | null {
   return m ? decode(m[1]).slice(0, 100) || null : null;
 }
 
+/** The list's id from any of Amazon's list link shapes. */
+export function listIdOf(u: URL): string | null {
+  return /\/(?:hz\/wishlist\/ls|wishlist\/ls|gp\/registry\/wishlist|registry\/wishlist|hz\/wishlist\/genericItemsPage)\/([A-Z0-9]{6,20})(?=[/?#]|$)/i.exec(u.pathname)?.[1] ?? null;
+}
+
+/**
+ * A clean link to the whole list in the plain list view. Copied links can carry
+ * grid view, a filter (e.g. only purchased) or a sort that hide items or change
+ * the layout, so keep just the list id.
+ */
+export function cleanListUrl(u: URL): URL {
+  const id = listIdOf(u);
+  const out = id ? new URL(`${u.origin}/hz/wishlist/ls/${id}`) : new URL(u);
+  if (!id) for (const k of ['filter', 'sort', 'lek', 'type', 'reveal']) out.searchParams.delete(k);
+  out.searchParams.set('viewType', 'list');
+  out.searchParams.set('language', 'en_US');
+  return out;
+}
+
+function signInPage(u: URL, html: string): boolean {
+  return /\/ap\/signin/i.test(u.pathname) || /<form[^>]+name=["']signIn["']/i.test(html);
+}
+
 function isWishlistPath(u: URL): boolean {
   return /\/(hz\/wishlist\/ls|wishlist\/ls|registry\/wishlist|gp\/registry\/wishlist|hz\/wishlist\/genericItemsPage)\//i.test(u.pathname + '/') ||
     /\/hz\/wishlist\//i.test(u.pathname);
 }
 
 function blockedPage(html: string): boolean {
-  return /validateCaptcha|Type the characters you see|api-services-support@amazon\.com/i.test(html);
+  return /validateCaptcha|Type the characters you see|api-services-support@amazon\.com|Sorry! Something went wrong|Request was throttled|automated access/i.test(html);
 }
 
 Deno.serve(async (req) => {
@@ -207,31 +280,48 @@ Deno.serve(async (req) => {
 
   try {
     url.protocol = 'https:';
-    let page = await get(url);
-    if (!isWishlistPath(page.url)) return json({ notList: true, finalUrl: page.url.toString() });
-    // Ask for the plain list view, which carries every field we read.
-    if (!page.url.searchParams.has('viewType')) {
-      const lv = new URL(page.url);
-      lv.searchParams.set('viewType', 'list');
-      lv.searchParams.set('language', 'en_US');
-      page = await get(lv);
+    let page = await getRetry(url);
+    if (signInPage(page.url, page.html)) return json({ blocked: true, reason: 'private', name: null, items: [] });
+    if (!isWishlistPath(page.url)) {
+      if (TRANSIENT.has(page.status) || blockedPage(page.html)) return json({ blocked: true, reason: 'robot', items: [] });
+      return json({ notList: true, finalUrl: page.url.toString() });
     }
-    if (blockedPage(page.html)) return json({ blocked: true, reason: 'robot', items: [] });
+    // Always ask for the plain list view of the whole list, which carries every field we read.
+    const clean = cleanListUrl(page.url);
+    if (clean.toString() !== page.url.toString()) page = await getRetry(clean);
 
     const name = listName(page.html);
-    const items: ListItem[] = parseItems(page.html, page.url);
+    let items: ListItem[] = parseItems(page.html, page.url);
+    const sortable = items.length;
+    if (items.length === 0) items = parseLoose(page.html, page.url);
     let next = nextPage(page.html, page.url);
     for (let n = 1; next && n < MAX_PAGES && items.length < MAX_ITEMS; n++) {
-      const more = await get(next);
-      if (blockedPage(more.html)) break;
-      items.push(...parseItems(more.html, more.url));
+      const more = await getRetry(next);
+      if (blockedPage(more.html) || TRANSIENT.has(more.status)) break;
+      const got = parseItems(more.html, more.url);
+      items.push(...(got.length ? got : parseLoose(more.html, more.url)));
       next = nextPage(more.html, more.url);
     }
 
+    // Leave a note in the function logs, so a list that won't come in can be looked into.
+    // Only shapes and counts, never the items themselves.
+    console.log(JSON.stringify({
+      host: page.url.hostname, path: page.url.pathname.replace(/[A-Z0-9]{6,20}/g, 'ID'), status: page.status,
+      bytes: page.html.length, named: !!name, end: /endOfListMarker/i.test(page.html), sortable, items: items.length,
+      itemNames: (page.html.match(/id=["']itemName_/gi) ?? []).length, blocked: blockedPage(page.html), signin: signInPage(page.url, page.html),
+      more: !!next,
+    }));
+
     if (items.length === 0) {
-      // Private lists send people to sign in; empty lists have an end marker.
-      const empty = page.status < 400 && /endOfListMarker/i.test(page.html);
-      return json({ blocked: !empty, reason: empty ? 'empty' : 'private', name, items: [] });
+      let reason: 'robot' | 'private' | 'empty' | 'unreadable';
+      if (blockedPage(page.html) || TRANSIENT.has(page.status)) reason = 'robot';
+      else if (signInPage(page.url, page.html)) reason = 'private';
+      // The real list page, finished, with nothing on it.
+      else if (/endOfListMarker/i.test(page.html) && !/id=["']itemName_/i.test(page.html)) reason = 'empty';
+      // The list opened (it has its name) but Boxy couldn't find the wishes: our problem, not a private list.
+      else if (name) reason = 'unreadable';
+      else reason = page.status >= 400 ? 'robot' : 'private';
+      return json({ blocked: reason !== 'empty', reason, name, items: [] });
     }
     // Same product twice (e.g. two sizes saved): keep both, they have different notes.
     return json({ name, items: items.slice(0, MAX_ITEMS), more: !!next });
