@@ -321,6 +321,24 @@ Deno.serve(async (req) => {
     let items: ListItem[] = parseItems(page.html, page.url);
     const sortable = items.length;
     if (items.length === 0) items = parseLoose(page.html, page.url);
+    // Nothing on the first page: ask Amazon's own "load the items" link, and all items, not just unbought ones.
+    if (items.length === 0 && name) {
+      const lid = listIdOf(page.url);
+      const tries: URL[] = [];
+      const smu = /name=["']showMoreUrl["'][^>]*value=["']([^"']+)["']/i.exec(page.html)?.[1];
+      if (smu) { const u = new URL(decode(smu), page.url); u.searchParams.set('filter', 'all'); tries.push(u); }
+      if (lid) {
+        const all = cleanListUrl(page.url); all.searchParams.set('filter', 'all'); tries.push(all);
+      }
+      for (const t of tries) {
+        const r = await getRetry(t).catch(() => null);
+        if (!r || r.status >= 400) continue;
+        const got = parseItems(r.html, r.url);
+        items = got.length ? got : parseLoose(r.html, r.url);
+        console.log(JSON.stringify({ extra: t.pathname.replace(/[A-Z0-9]{6,20}/g, 'ID'), status: r.status, bytes: r.html.length, items: items.length }));
+        if (items.length) break;
+      }
+    }
     let next = nextPage(page.html, page.url);
     for (let n = 1; next && n < MAX_PAGES && items.length < MAX_ITEMS; n++) {
       const more = await getRetry(next);
@@ -345,6 +363,8 @@ Deno.serve(async (req) => {
       else if (signInPage(page.url, page.html)) reason = 'private';
       // The real list page, finished, with nothing on it.
       else if (/endOfListMarker/i.test(page.html) && !/id=["']itemName_/i.test(page.html)) reason = 'empty';
+      // Amazon itself tells visitors "0 items on list": what the owner sees isn't what others see.
+      else if (/id=["']viewItemCount["']/i.test(page.html) && /value=["']0["'][^>]*id=["']viewItemCount|id=["']viewItemCount["'][^>]*value=["']0["']/i.test(page.html) && /id=["']no-items-section["']/i.test(page.html)) reason = 'empty';
       // The list opened (it has its name) but Boxy couldn't find the wishes: our problem, not a private list.
       else if (name) { reason = 'unreadable'; logLayout(page.html); }
       else reason = page.status >= 400 ? 'robot' : 'private';

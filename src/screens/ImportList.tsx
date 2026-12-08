@@ -67,7 +67,7 @@ const PROBLEM: Record<string, string> = {
   private: "Amazon is keeping that list private, so Boxy can't open it. In Amazon, open the list, tap Invite, choose View only and copy that link.",
   robot: "Amazon is busy and asked Boxy to slow down for a moment. That can happen after a few lists in a row. Your list is fine. Wait a minute, then tap Try again.",
   unreadable: "Boxy opened that list but couldn't read the wishes on it. The list isn't private, this one is on Boxy. Tap Try again, or add the items one link at a time.",
-  empty: "That list looks empty to Boxy. If it isn't, share it again with View only and copy the new link.",
+  empty: "Amazon shows that list to everyone except its owner with 0 items on it, so there's nothing for Boxy to bring over. The owner still sees their items, but other people don't. Maybe everything on it has been bought already, or the items are saved on a different list. Open the link yourself to see what others see, or add the items one link at a time.",
   error: "Boxy couldn't open that list just now. Wait a minute and tap Try again.",
 };
 
@@ -336,7 +336,7 @@ export function ImportList() {
             <div className="error" role="alert">
               {problem}
               {lastInput && <button type="button" className="link-btn inline" style={{ display: 'block', marginTop: 6 }} onClick={() => run(lastInput, true)}>Try again</button>}
-              {problem === PROBLEM.unreadable && <button type="button" className="link-btn inline" style={{ display: 'block', marginTop: 6 }} onClick={() => { setMode('links'); setOops(null); setErr(null); setProblem(null); }}>Add items one link at a time</button>}
+              {(problem === PROBLEM.unreadable || problem === PROBLEM.empty) && <button type="button" className="link-btn inline" style={{ display: 'block', marginTop: 6 }} onClick={() => { setMode('links'); setOops(null); setErr(null); setProblem(null); }}>Add items one link at a time</button>}
             </div>
           )}
           {err && <div className="error" role="alert">{err}</div>}
