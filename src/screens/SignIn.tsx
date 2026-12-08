@@ -18,6 +18,23 @@ export function setPendingInvite(code: string | null) {
 
 export const loginEmail = (username: string) => `${username.trim().toLowerCase()}@users.wishbox.invalid`;
 
+// Only say "don't match" when Wishbox actually checked the PIN. A phone that
+// can't reach Wishbox (weak signal, a blocker, Wi-Fi that filters sites, a
+// server hiccup) used to get the same message, which sent people hunting for
+// a PIN that was right all along.
+export function signInProblem(error: { message?: string; status?: number; code?: string; name?: string }): string {
+  const status = error.status ?? 0;
+  const msg = error.message ?? '';
+  if (status === 429 || error.code === 'over_request_rate_limit' || /rate limit|too many/i.test(msg)) {
+    return 'Too many tries. Wait a few minutes and try again.';
+  }
+  if (error.code === 'invalid_credentials' || status === 400) {
+    return "That username and PIN don't match. Check the username is spelled the same as when you joined. Forgot your PIN? Ask whoever invited you to reset it.";
+  }
+  if (!navigator.onLine) return "Your phone looks offline. Connect to Wi-Fi or data, then tap Sign in again.";
+  return "Wishbox couldn't connect just now, so your PIN wasn't checked. Wait a moment and tap Sign in again. If it keeps happening, try mobile data instead of Wi-Fi, or turn off any ad or content blocker.";
+}
+
 export function suggestUsername(name: string): string {
   return name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 20);
 }
@@ -136,9 +153,7 @@ function SignInForm({ prefill }: { prefill?: string | null }) {
     const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(username), password: pin });
     setBusy(false);
     if (error) {
-      setErr(/rate|many/i.test(error.message)
-        ? 'Too many tries. Wait a few minutes and try again.'
-        : "That username and PIN don't match. Forgot your PIN? Ask whoever invited you to reset it.");
+      setErr(signInProblem(error));
       setPin('');
       return;
     }
@@ -201,7 +216,7 @@ function JoinForm({ inviteCode, kidCode, kidName }: { inviteCode: string | null;
     }
     const { error: signErr } = await supabase.auth.signInWithPassword({ email: loginEmail(username), password: pin });
     setBusy(false);
-    if (signErr) { setErr(signErr.message); return; }
+    if (signErr) { setErr(signInProblem(signErr)); return; }
     localStorage.setItem(LAST_USER, username.trim().toLowerCase());
     if (inviteCode) setPendingInvite(null);
     // Birthday is optional; a kid's lives on the kid profile their parent made.
