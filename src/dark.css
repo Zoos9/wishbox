@@ -60,8 +60,14 @@ html.dark {
 html.dark .boxy { filter: drop-shadow(0 0 1px rgba(243, 240, 255, .55)); }
 
 /* Wish pictures: pastel tiles turn into gentle tinted tiles. Real product photos keep a white backing. */
-html.dark .thumb { background: color-mix(in oklab, var(--tint, var(--grape-soft)) 34%, var(--surface)); color: var(--ink); }
-html.dark .big-img { background: color-mix(in oklab, var(--tint, var(--grape-soft)) 34%, var(--surface)) !important; color: var(--ink); }
+/* Older iPhones (before iOS 16.2) can't mix colours, and a var() inside color-mix() would only
+   fail after the fallback was thrown away, so the mix sits behind @supports. */
+html.dark .thumb { background: var(--surface); color: var(--ink); }
+html.dark .big-img { background: var(--surface) !important; color: var(--ink); }
+@supports (background: color-mix(in oklab, red, red)) {
+  html.dark .thumb { background: color-mix(in oklab, var(--tint, var(--grape-soft)) 34%, var(--surface)); }
+  html.dark .big-img { background: color-mix(in oklab, var(--tint, var(--grape-soft)) 34%, var(--surface)) !important; }
+}
 html.dark .big-img.has-photo { background: var(--white) !important; }
 
 /* Raised things that sat on white now get a hairline so they read as cards. */
