@@ -263,6 +263,33 @@ function blockedPage(html: string): boolean {
   return /validateCaptcha|Type the characters you see|api-services-support@amazon\.com|Sorry! Something went wrong|Request was throttled|automated access/i.test(html);
 }
 
+/**
+ * A list page Boxy couldn't read: write its layout to the function logs so the
+ * reader can be taught it. Scripts' code is left out (only what they hold is
+ * summarised); the page markup is logged in pieces.
+ */
+function logLayout(html: string) {
+  const scripts: string[] = [];
+  html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (_, a: string, body: string) => {
+    const key = /data-a-state=["']([^"']{0,120})/i.exec(a)?.[1] ?? '';
+    const type = /type=["']([^"']+)/i.exec(a)?.[1] ?? '';
+    const asins = (body.match(/\bB0[A-Z0-9]{8}\b/g) ?? []).length;
+    if (asins || key || /json/i.test(type)) scripts.push(`${type}|${key}|len=${body.length}|asins=${asins}` + (asins ? '|' + body.slice(0, 1500) : ''));
+    return '';
+  });
+  console.log('LAYOUT-SCRIPTS ' + JSON.stringify(scripts.slice(0, 40)));
+  const at = Math.max(0, html.search(/profile-list-name/i) - 2000);
+  const markup = html.slice(at)
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '<script/>')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, '')
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, '<svg/>')
+    .replace(/\s+/g, ' ');
+  const ids = new Map<string, number>();
+  for (const m of html.matchAll(/\sid=["']([A-Za-z-]+)_?/g)) ids.set(m[1], (ids.get(m[1]) ?? 0) + 1);
+  console.log('LAYOUT-IDS ' + JSON.stringify([...ids].sort((a, b) => b[1] - a[1]).slice(0, 80)));
+  for (let i = 0, n = 0; i < markup.length && n < 30; i += 6000, n++) console.log(`LAYOUT-${n} ` + markup.slice(i, i + 6000));
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -319,7 +346,7 @@ Deno.serve(async (req) => {
       // The real list page, finished, with nothing on it.
       else if (/endOfListMarker/i.test(page.html) && !/id=["']itemName_/i.test(page.html)) reason = 'empty';
       // The list opened (it has its name) but Boxy couldn't find the wishes: our problem, not a private list.
-      else if (name) reason = 'unreadable';
+      else if (name) { reason = 'unreadable'; logLayout(page.html); }
       else reason = page.status >= 400 ? 'robot' : 'private';
       return json({ blocked: reason !== 'empty', reason, name, items: [] });
     }
