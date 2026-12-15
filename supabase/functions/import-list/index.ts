@@ -318,6 +318,9 @@ Deno.serve(async (req) => {
     if (clean.toString() !== page.url.toString()) page = await getRetry(clean);
 
     const name = listName(page.html);
+    // A short, stable link to this list, so Wishbox can check it again later.
+    const lid0 = listIdOf(page.url);
+    const listUrl = lid0 ? `https://${page.url.hostname}/hz/wishlist/ls/${lid0}` : null;
     let items: ListItem[] = parseItems(page.html, page.url);
     const sortable = items.length;
     if (items.length === 0) items = parseLoose(page.html, page.url);
@@ -368,10 +371,10 @@ Deno.serve(async (req) => {
       // The list opened (it has its name) but Boxy couldn't find the wishes: our problem, not a private list.
       else if (name) { reason = 'unreadable'; logLayout(page.html); }
       else reason = page.status >= 400 ? 'robot' : 'private';
-      return json({ blocked: reason !== 'empty', reason, name, items: [] });
+      return json({ blocked: reason !== 'empty', reason, name, listUrl, items: [] });
     }
     // Same product twice (e.g. two sizes saved): keep both, they have different notes.
-    return json({ name, items: items.slice(0, MAX_ITEMS), more: !!next });
+    return json({ name, listUrl, items: items.slice(0, MAX_ITEMS), more: !!next });
   } catch (e) {
     return json({ blocked: true, reason: 'error', error: e instanceof Error ? e.message : String(e), items: [] });
   }

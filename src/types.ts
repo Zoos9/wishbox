@@ -52,6 +52,20 @@ export interface Item {
   deleted_at: string | null;
   created_by: string;
   created_at: string;
+  /** The linked Amazon list this wish came in from, if any. */
+  from_list?: string | null;
+}
+
+/** An Amazon wish list a Wishbox list was imported from, for "Check for new items". */
+export interface LinkedList {
+  id: string;
+  family_id: string;
+  owner_id: string | null;
+  kid_id: string | null;
+  url: string;
+  name: string | null;
+  occasion: Occasion;
+  last_checked_at: string;
 }
 
 export interface Claim {

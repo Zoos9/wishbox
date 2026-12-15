@@ -8,6 +8,7 @@ import { nextOccasion } from '../needs';
 import type { Occasion } from '../types';
 import { allUrls, amazonish, canShareInto, cleanAmazonUrl, clipboardReadable, maybeList, myPhone, readClipboard, sameKey, useCameBack, type Phone } from '../share';
 import { AmazonSteps, PictureSteps, Tap, AMAZON_LISTS, focusOnMount } from '../components/AmazonGuide';
+import { rememberList } from '../linked';
 
 export { allUrls };
 
@@ -24,14 +25,21 @@ interface Row {
   note: string | null;
   picked: boolean;
   dup: boolean;
+  /** The Amazon list this row came from (its link), for remembering the list. */
+  src?: string;
 }
 
-interface ListReply {
+/** An Amazon list that came in, so Wishbox can check it again later. */
+interface Source { url: string; name: string | null; itemUrls: (string | null)[]; more: boolean }
+
+export interface ListReply {
   notList?: boolean;
   finalUrl?: string;
   blocked?: boolean;
   reason?: 'robot' | 'private' | 'empty' | 'unreadable' | 'error';
   name?: string | null;
+  /** A short, stable link to the list (newer versions of the reader). */
+  listUrl?: string | null;
   more?: boolean;
   items?: { title: string; url: string | null; image: string | null; price: number | null; quantity: number; note: string | null }[];
 }
@@ -42,7 +50,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
 
-async function invoke<T>(fn: string, url: string, ms: number): Promise<T> {
+export async function invoke<T>(fn: string, url: string, ms: number): Promise<T> {
   return withTimeout(supabase.functions.invoke(fn, { body: { url } }).then(({ data, error }) => {
     if (error) throw error;
     return (data ?? {}) as T;
@@ -63,7 +71,7 @@ async function pool<T>(jobs: (() => Promise<T>)[], size: number, onDone: () => v
   return out;
 }
 
-const PROBLEM: Record<string, string> = {
+export const PROBLEM: Record<string, string> = {
   private: "Amazon is keeping that list private, so Boxy can't open it. In Amazon, open the list, tap Invite, choose View only and copy that link.",
   robot: "Amazon is busy and asked Boxy to slow down for a moment. That can happen after a few lists in a row. Your list is fine. Wait a minute, then tap Try again.",
   unreadable: "Boxy opened that list but couldn't read the wishes on it. The list isn't private, this one is on Boxy. Tap Try again, or add the items one link at a time.",
@@ -84,6 +92,7 @@ export function ImportList() {
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [rows, setRows] = useState<Row[]>([]);
   const [listName, setListName] = useState<string | null>(null);
+  const [sources, setSources] = useState<Source[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [capped, setCapped] = useState(false);
   const [occasionPick, setOccasion] = useState<Occasion | null>(null);
@@ -175,6 +184,7 @@ export function ImportList() {
     let name: string | null = null;
     let firstProblem: string | null = null;
     let more = false;
+    const found: Source[] = [];
 
     const jobs = urls.map((u) => async (): Promise<Row[]> => {
       if (maybeList(u)) {
@@ -185,9 +195,11 @@ export function ImportList() {
               listHits++;
               name ??= r.name ?? null;
               more ||= !!r.more;
+              const src = r.listUrl || u;
+              found.push({ url: src, name: r.name ?? null, itemUrls: r.items.map((it) => it.url), more: !!r.more });
               return r.items.map((it, i) => ({
                 key: u + '#' + i, title: it.title, url: it.url, image: it.image, price: it.price,
-                store: 'Amazon', quantity: it.quantity, note: it.note, picked: true, dup: false,
+                store: 'Amazon', quantity: it.quantity, note: it.note, picked: true, dup: false, src,
               }));
             }
             if (r.reason === 'private') privateList = true;
@@ -236,6 +248,7 @@ export function ImportList() {
       return;
     }
     setListName(name);
+    setSources(found);
     setCapped(more);
     setRows(flat);
     if (flat.length === 0) {
@@ -254,12 +267,24 @@ export function ImportList() {
   const allOn = rows.filter((r) => !r.dup).every((r) => r.picked);
 
   async function add() {
-    if (!data || picked.length === 0) return;
+    if (!data || (picked.length === 0 && sources.length === 0)) return;
     setBusy(true);
     setErr(null);
     const kid = target.startsWith('k:') ? target.slice(2) : null;
     const now = Date.now() / 1000;
     try {
+      // Remember each Amazon list, so "Check for new items" can look again later.
+      const linkOf = new Map<string, string>();
+      for (const src of sources) {
+        const id = await rememberList(data, { uid, kid, url: src.url, name: src.name, occasion, itemUrls: src.itemUrls });
+        if (id) linkOf.set(src.url, id);
+      }
+      if (picked.length === 0) {
+        await reload();
+        toast(linkOf.size ? 'Boxy will remember this list. Tap Check for new items any time.' : 'Nothing new to add');
+        back(kid && kid !== myKid?.id ? 'k/' + kid : 'me');
+        return;
+      }
       must(await supabase.from('items').insert(picked.map((r, i) => ({
         title: r.title.slice(0, 200),
         url: r.url && /^https?:\/\//i.test(r.url) ? r.url : null,
@@ -275,6 +300,7 @@ export function ImportList() {
         owner_id: kid ? null : uid,
         kid_id: kid,
         created_by: uid,
+        ...(r.src && linkOf.has(r.src) ? { from_list: linkOf.get(r.src) } : {}),
       }))));
       await reload();
       toast(picked.length === 1 ? 'Added 1 wish!' : `Added ${picked.length} wishes!`);
@@ -496,14 +522,15 @@ export function ImportList() {
             </div>
           </div>
 
-          <p className="hint">You can change anything later by tapping the wish.</p>
+          <p className="hint">You can change anything later by tapping the wish.{sources.length > 0 && <> Boxy will remember this Amazon list, so next time just tap <b>Check for new items</b> on your list.</>}</p>
           {err && <div className="error" role="alert">{err}</div>}
           <div className="sticky-bottom">
-            <button className="btn btn-primary btn-block" disabled={busy || picked.length === 0} onClick={add}>
-              {picked.length === 0 ? 'Pick at least one' : `Add ${picked.length} ${picked.length === 1 ? 'wish' : 'wishes'} to ${targetName}`}
+            <button className="btn btn-primary btn-block" disabled={busy || (picked.length === 0 && sources.length === 0)} onClick={add}>
+              {picked.length > 0 ? `Add ${picked.length} ${picked.length === 1 ? 'wish' : 'wishes'} to ${targetName}`
+                : sources.length ? 'Nothing new. Remember this list' : 'Pick at least one'}
             </button>
           </div>
-          <button type="button" className="link-btn" onClick={() => { setPhase('paste'); setRows([]); setProblem(null); }}>Start over</button>
+          <button type="button" className="link-btn" onClick={() => { setPhase('paste'); setRows([]); setSources([]); setProblem(null); }}>Start over</button>
         </div>
       )}
     </main>
