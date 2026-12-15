@@ -2,7 +2,7 @@
 -- It creates six pretend family members, has them try to peek at claims on
 -- their own lists, and then deliberately stops with an error so that NOTHING
 -- is saved. Success looks like:
---   ERROR: ALL GOOD - SURPRISE SHIELD: 58 checks passed (rolled back)
+--   ERROR: ALL GOOD - SURPRISE SHIELD: 57 checks passed (rolled back)
 -- Any other error names the check that failed.
 
 drop schema if exists wb_test cascade;
@@ -260,9 +260,6 @@ begin
   insert into public.linked_lists (family_id, owner_id, url, name)
     values (v_family, wb_test.id('mia'), 'https://www.amazon.com/hz/wishlist/ls/TESTMIA1', 'Mia list');
   perform wb_test.check(wb_test.rows('select * from public.linked_lists') = 1, 'Mia sees her own linked Amazon list');
-  update public.items set from_list = (select id from public.linked_lists limit 1) where title = 'Mia camera';
-  get diagnostics v_affected = row_count;
-  perform wb_test.check(v_affected = 1, 'Mia can mark her wish as from her Amazon list');
   perform wb_test.as_user('sarah');
   perform wb_test.check(wb_test.rows('select * from public.linked_lists') = 0, 'Sarah cannot see Mia''s linked list');
   update public.linked_lists set url = 'https://evil.invalid/x';
@@ -282,8 +279,8 @@ begin
     'an outsider cannot add a linked list to the family');
   perform wb_test.as_user('mia');
   delete from public.linked_lists;
-  perform wb_test.check(wb_test.rows($$select * from public.items where title = 'Mia camera' and from_list is null$$) = 1,
-    'unlinking an Amazon list keeps its wishes');
+  perform wb_test.check(wb_test.rows('select * from public.linked_lists') = 0,
+    'Mia can stop checking her Amazon list');
 
   -------------------------------------------------------------------------
   -- Logins: usernames can't be hijacked, PINs never readable

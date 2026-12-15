@@ -1,7 +1,6 @@
 // Linked Amazon lists: Wishbox remembers which Amazon wish list a Wishbox list
 // was imported from, so "Check for new items" can look at it again later.
 import { supabase } from './supabase';
-import { sameKey } from './share';
 import type { FamilyData } from './store';
 import type { LinkedList, Occasion } from './types';
 
@@ -18,11 +17,14 @@ export function listKey(u: string): string {
 
 /**
  * Remember an Amazon list for this Wishbox list (or refresh it if it's already
- * remembered), and mark wishes already on the list that came from it.
- * Returns the link's id, or null if it couldn't be saved (the import still works).
+ * remembered). Returns the link's id, or null if it couldn't be saved (the import still works).
+ *
+ * On purpose, nothing records which wish came from which list, and nothing ever
+ * compares old and new: Amazon hides bought items from visitors, so "gone from
+ * Amazon" would show a list owner what was bought for them.
  */
 export async function rememberList(data: FamilyData, o: {
-  uid: string; kid: string | null; url: string; name: string | null; occasion: Occasion; itemUrls: (string | null)[];
+  uid: string; kid: string | null; url: string; name: string | null; occasion: Occasion;
 }): Promise<string | null> {
   if (!/^https:\/\//i.test(o.url) || o.url.length > 500) return null;
   try {
@@ -46,11 +48,6 @@ export async function rememberList(data: FamilyData, o: {
       if (error || !row) return null;
       id = (row as { id: string }).id;
     }
-    // Wishes already on the list from an earlier import of this Amazon list.
-    const keys = new Set(o.itemUrls.map(sameKey).filter(Boolean));
-    const tag = data.items.filter((i) => !i.deleted_at && !i.from_list && (o.kid ? i.kid_id === o.kid : i.owner_id === o.uid)
-      && keys.has(sameKey(i.url))).map((i) => i.id);
-    if (tag.length) await supabase.from('items').update({ from_list: id }).in('id', tag);
     return id;
   } catch {
     return null;

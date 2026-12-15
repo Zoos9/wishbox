@@ -7,7 +7,7 @@ import { back, go, money, queryParam } from '../lib';
 import { cleanAmazonUrl, sameKey } from '../share';
 import { checkedAgo, linksFor, rememberList } from '../linked';
 import { invoke, PROBLEM, type ListReply } from './ImportList';
-import type { Item, LinkedList, Occasion } from '../types';
+import type { LinkedList, Occasion } from '../types';
 
 interface NewRow {
   key: string;
@@ -26,14 +26,17 @@ interface Result {
   before: string;
   problem: string | null;
   fresh: NewRow[];
-  /** Wishes that came from this list but aren't on it anymore. */
-  gone: Item[];
   name: string | null;
 }
 
 /**
  * "Check for new items": look at the Amazon lists this Wishbox list came from
- * again, and offer what's new (and what's gone) in one tap.
+ * again, and offer what's new in one tap.
+ *
+ * It only ever ADDS. It never removes, flags or counts wishes that aren't on
+ * the Amazon list anymore: Amazon hides bought items from visitors (and Boxy
+ * reads lists as a visitor), so anything about "gone" items would tell the
+ * list's owner what was bought for them.
  */
 export function CheckList() {
   const { data, session, people, reload, toast } = useStore();
@@ -44,7 +47,6 @@ export function CheckList() {
 
   const [phase, setPhase] = useState<'loading' | 'done'>('loading');
   const [results, setResults] = useState<Result[]>([]);
-  const [removing, setRemoving] = useState<Set<string>>(new Set());
   const [occasion, setOccasion] = useState<Occasion | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -55,29 +57,24 @@ export function CheckList() {
     if (!data) return;
     setPhase('loading');
     setErr(null);
-    setRemoving(new Set());
     const mine = data.items.filter((i) => !i.deleted_at && (kid ? i.kid_id === kid : i.owner_id === uid && !i.kid_id));
     const have = new Set(mine.map((i) => sameKey(i.url)).filter(Boolean));
     const out: Result[] = [];
     // One at a time: Amazon gets grumpy with several lists at once.
     for (const link of links) {
-      const res: Result = { link, before: link.last_checked_at, problem: null, fresh: [], gone: [], name: link.name };
+      const res: Result = { link, before: link.last_checked_at, problem: null, fresh: [], name: link.name };
       try {
         const r = await invoke<ListReply>('import-list', link.url, 60000);
         if (r.items?.length) {
           res.name = r.name ?? link.name;
-          const seen = new Set<string>();
           for (const [n, it] of r.items.entries()) {
             const url = it.url ? cleanAmazonUrl(it.url) : null;
             const k = sameKey(url);
-            if (k) seen.add(k);
             if (k && have.has(k)) continue;
             if (k && res.fresh.some((f) => sameKey(f.url) === k)) continue;
             res.fresh.push({ key: link.id + '#' + n, title: it.title, url, image: it.image, price: it.price, quantity: it.quantity, note: it.note, picked: true });
           }
-          // Only when Boxy saw the whole list can it say something left it.
-          if (!r.more) res.gone = mine.filter((i) => i.from_list === link.id && sameKey(i.url) && !seen.has(sameKey(i.url)!));
-          await rememberList(data, { uid, kid, url: link.url, name: res.name, occasion: link.occasion, itemUrls: r.items.map((it) => it.url) });
+          await rememberList(data, { uid, kid, url: link.url, name: res.name, occasion: link.occasion });
         } else {
           res.problem = PROBLEM[r.reason ?? 'error'];
         }
@@ -100,8 +97,6 @@ export function CheckList() {
 
   const fresh = results.flatMap((r) => r.fresh);
   const picked = fresh.filter((r) => r.picked);
-  const gone = results.flatMap((r) => r.gone);
-  const takeOff = gone.filter((i) => removing.has(i.id));
   const listOccasion: Occasion = occasion ?? results.find((r) => r.fresh.length)?.link.occasion ?? 'anytime';
 
   function toggle(key: string) {
@@ -110,14 +105,14 @@ export function CheckList() {
 
   async function apply() {
     if (!data) return;
-    if (picked.length === 0 && takeOff.length === 0) { back(home); return; }
+    if (picked.length === 0) { back(home); return; }
     setBusy(true);
     setErr(null);
     const now = Date.now() / 1000;
     try {
-      const rows = results.flatMap((r) => r.fresh.filter((f) => f.picked).map((f) => ({ f, link: r.link })));
+      const rows = results.flatMap((r) => r.fresh.filter((f) => f.picked));
       if (rows.length) {
-        must(await supabase.from('items').insert(rows.map(({ f, link }, i) => ({
+        must(await supabase.from('items').insert(rows.map((f, i) => ({
           title: f.title.slice(0, 200),
           url: f.url && /^https?:\/\//i.test(f.url) ? f.url : null,
           image_url: f.image && /^https?:\/\//i.test(f.image) ? f.image : null,
@@ -131,18 +126,10 @@ export function CheckList() {
           owner_id: kid ? null : uid,
           kid_id: kid,
           created_by: uid,
-          from_list: link.id,
         }))));
       }
-      if (takeOff.length) {
-        must(await supabase.from('items').update({ deleted_at: new Date().toISOString() }).in('id', takeOff.map((i) => i.id)));
-      }
       await reload();
-      const said = [
-        rows.length ? `Added ${rows.length} new ${rows.length === 1 ? 'wish' : 'wishes'}` : '',
-        takeOff.length ? `${rows.length ? 'took' : 'Took'} ${takeOff.length} off` : '',
-      ].filter(Boolean).join(', ');
-      toast(said + '!');
+      toast(`Added ${rows.length} new ${rows.length === 1 ? 'wish' : 'wishes'}!`);
       back(home);
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
@@ -165,16 +152,13 @@ export function CheckList() {
   }
 
   const whose = person && !person.shielded ? `${person.name}'s list` : 'your list';
-  const nothingNew = phase === 'done' && results.length > 0 && fresh.length === 0 && gone.length === 0 && results.every((r) => !r.problem);
-  const label = picked.length && takeOff.length
-    ? `Add ${picked.length}, take ${takeOff.length} off`
-    : picked.length ? `Add ${picked.length} new ${picked.length === 1 ? 'wish' : 'wishes'}`
-      : takeOff.length ? `Take ${takeOff.length} off ${whose}` : 'Done';
+  const nothingNew = phase === 'done' && results.length > 0 && fresh.length === 0 && results.every((r) => !r.problem);
+  const label = picked.length ? `Add ${picked.length} new ${picked.length === 1 ? 'wish' : 'wishes'} to ${whose}` : 'Done';
 
   return (
     <main className="screen no-nav">
       <div className="top top-festive">
-        <button type="button" className="link-btn" onClick={() => back(home)}>{phase === 'done' && fresh.length + gone.length === 0 ? 'Back' : 'Cancel'}</button>
+        <button type="button" className="link-btn" onClick={() => back(home)}>{phase === 'done' && fresh.length === 0 ? 'Back' : 'Cancel'}</button>
         <div className="top-text center"><h1 style={{ fontSize: 22 }}>{kid && !person?.shielded ? `Update ${person?.name ?? 'list'}` : 'Update my list'}</h1></div>
         <span style={{ width: 56 }} />
       </div>
@@ -238,25 +222,6 @@ export function CheckList() {
                   </span>
                 </button>
               ))}
-              {r.gone.length > 0 && (
-                <div className="card gone-card">
-                  <b>Not on the Amazon list anymore ({r.gone.length})</b>
-                  <p className="hint">Maybe it came off Amazon, or someone already got it. Boxy leaves these on Wishbox unless you tick them.</p>
-                  <div className="list" style={{ gap: 8, marginTop: 8 }}>
-                    {r.gone.map((i) => (
-                      <button key={i.id} type="button" role="checkbox" aria-checked={removing.has(i.id)} className="option import-row"
-                        onClick={() => setRemoving((s) => { const n = new Set(s); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n; })}>
-                        <span className="tick" aria-hidden="true">{removing.has(i.id) && <Icon name="check" size={16} stroke={3} />}</span>
-                        <Thumb src={i.image_url} tint={tintFor(i.url || i.title)} size={44} title={i.title} />
-                        <span className="grow" style={{ minWidth: 0 }}>
-                          <b className="clamp2">{i.title}</b>
-                          <small>{removing.has(i.id) ? 'Taking it off Wishbox' : 'Tick to take it off Wishbox'}</small>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
               <button type="button" className="link-btn small-link" style={{ alignSelf: 'flex-start' }} onClick={() => forget(r.link)}>Stop checking this list</button>
             </section>
           ))}

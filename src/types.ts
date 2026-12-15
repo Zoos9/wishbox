@@ -52,8 +52,6 @@ export interface Item {
   deleted_at: string | null;
   created_by: string;
   created_at: string;
-  /** The linked Amazon list this wish came in from, if any. */
-  from_list?: string | null;
 }
 
 /** An Amazon wish list a Wishbox list was imported from, for "Check for new items". */

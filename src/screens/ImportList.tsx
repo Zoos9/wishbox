@@ -25,12 +25,10 @@ interface Row {
   note: string | null;
   picked: boolean;
   dup: boolean;
-  /** The Amazon list this row came from (its link), for remembering the list. */
-  src?: string;
 }
 
 /** An Amazon list that came in, so Wishbox can check it again later. */
-interface Source { url: string; name: string | null; itemUrls: (string | null)[]; more: boolean }
+interface Source { url: string; name: string | null }
 
 export interface ListReply {
   notList?: boolean;
@@ -196,10 +194,10 @@ export function ImportList() {
               name ??= r.name ?? null;
               more ||= !!r.more;
               const src = r.listUrl || u;
-              found.push({ url: src, name: r.name ?? null, itemUrls: r.items.map((it) => it.url), more: !!r.more });
+              found.push({ url: src, name: r.name ?? null });
               return r.items.map((it, i) => ({
                 key: u + '#' + i, title: it.title, url: it.url, image: it.image, price: it.price,
-                store: 'Amazon', quantity: it.quantity, note: it.note, picked: true, dup: false, src,
+                store: 'Amazon', quantity: it.quantity, note: it.note, picked: true, dup: false,
               }));
             }
             if (r.reason === 'private') privateList = true;
@@ -274,10 +272,10 @@ export function ImportList() {
     const now = Date.now() / 1000;
     try {
       // Remember each Amazon list, so "Check for new items" can look again later.
-      const linkOf = new Map<string, string>();
+      const linkOf = new Set<string>();
       for (const src of sources) {
-        const id = await rememberList(data, { uid, kid, url: src.url, name: src.name, occasion, itemUrls: src.itemUrls });
-        if (id) linkOf.set(src.url, id);
+        const id = await rememberList(data, { uid, kid, url: src.url, name: src.name, occasion });
+        if (id) linkOf.add(src.url);
       }
       if (picked.length === 0) {
         await reload();
@@ -300,7 +298,6 @@ export function ImportList() {
         owner_id: kid ? null : uid,
         kid_id: kid,
         created_by: uid,
-        ...(r.src && linkOf.has(r.src) ? { from_list: linkOf.get(r.src) } : {}),
       }))));
       await reload();
       toast(picked.length === 1 ? 'Added 1 wish!' : `Added ${picked.length} wishes!`);

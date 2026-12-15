@@ -58,7 +58,7 @@ create policy linked_lists_delete on public.linked_lists for delete to authentic
 
 grant select, insert, update, delete on public.linked_lists to authenticated;
 
--- Which linked list a wish came from, so a later check can tell what left Amazon.
-alter table public.items
-  add column from_list uuid references public.linked_lists (id) on delete set null;
-create index items_from_list_idx on public.items (from_list);
+-- Deliberately NOT tracked: which wish came from which Amazon list, or what
+-- has left an Amazon list. Amazon hides bought items from visitors, so
+-- "gone from Amazon" would tell a list owner what was bought for them.
+-- A check only ever adds new wishes.
