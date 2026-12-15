@@ -10,6 +10,7 @@ import { Finder } from './screens/Finder';
 import { ListScreen } from './screens/ListScreen';
 import { ItemForm } from './screens/ItemForm';
 import { ImportList } from './screens/ImportList';
+import { CheckList } from './screens/CheckList';
 import { Shopping } from './screens/Shopping';
 import { Events } from './screens/Events';
 import { Family } from './screens/Family';
@@ -121,6 +122,8 @@ export function App() {
       screen = <ItemForm key={window.location.hash} />; break;
     case 'import':
       screen = <ImportList key={window.location.hash} />; break;
+    case 'check':
+      screen = <CheckList key={window.location.hash} />; break;
     case 'edit':
       screen = <ItemForm key={'e' + route[1]} editId={route[1]} />; break;
     case 'shopping':

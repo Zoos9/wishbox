@@ -54,6 +54,18 @@ export interface Item {
   created_at: string;
 }
 
+/** An Amazon wish list a Wishbox list was imported from, for "Add new items from Amazon". */
+export interface LinkedList {
+  id: string;
+  family_id: string;
+  owner_id: string | null;
+  kid_id: string | null;
+  url: string;
+  name: string | null;
+  occasion: Occasion;
+  last_checked_at: string;
+}
+
 export interface Claim {
   id: string;
   item_id: string;

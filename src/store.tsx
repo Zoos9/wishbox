@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type {
-  Claim, Family, GiftGroup, GroupMember, Item, Kid, KidManager, Member, Person, Profile,
+  Claim, Family, GiftGroup, GroupMember, Item, Kid, KidManager, LinkedList, Member, Person, Profile,
 } from './types';
 
 export interface FamilyData {
@@ -18,6 +18,8 @@ export interface FamilyData {
   groups: GiftGroup[];
   groupMembers: GroupMember[];
   inviteCode: string | null;
+  /** Amazon lists that lists I can edit came from (only their editors can see these). */
+  linkedLists: LinkedList[];
 }
 
 interface Store {
@@ -100,13 +102,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setNoFamily(false);
       const family = fams.find((f) => f.id === familyId) ?? fams[0];
 
-      const [members, kids, items, claims, groups, invite] = await Promise.all([
+      const [members, kids, items, claims, groups, invite, linked] = await Promise.all([
         supabase.from('family_members').select('*').eq('family_id', family.id),
         supabase.from('kids').select('*').eq('family_id', family.id).order('created_at'),
         supabase.from('items').select('*').eq('family_id', family.id),
         supabase.from('claims').select('*'),
         supabase.from('gift_groups').select('*'),
         supabase.from('family_invites').select('code').eq('family_id', family.id).maybeSingle(),
+        supabase.from('linked_lists').select('*').eq('family_id', family.id).order('created_at'),
       ]);
       const kidRows = must(kids) as Kid[];
       const kidIds = kidRows.map((k) => k.id);
@@ -135,6 +138,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         groups: groupRows,
         groupMembers: (must(gm) as GroupMember[]).filter((m) => groupIds.has(m.group_id)),
         inviteCode: invite.data?.code ?? null,
+        // Not fatal if it fails: the rest of the app works without it.
+        linkedLists: (linked.data ?? []) as LinkedList[],
       });
       setError(null);
     } catch (e) {

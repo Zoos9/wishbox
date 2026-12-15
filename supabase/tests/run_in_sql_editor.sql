@@ -2,7 +2,7 @@
 -- It creates six pretend family members, has them try to peek at claims on
 -- their own lists, and then deliberately stops with an error so that NOTHING
 -- is saved. Success looks like:
---   ERROR: ALL GOOD - SURPRISE SHIELD: 48 checks passed (rolled back)
+--   ERROR: ALL GOOD - SURPRISE SHIELD: 57 checks passed (rolled back)
 -- Any other error names the check that failed.
 
 drop schema if exists wb_test cascade;
@@ -252,6 +252,35 @@ begin
   perform wb_test.as_user('jo');
   perform wb_test.check(wb_test.fails($$insert into public.claims (item_id) select id from public.items where title = 'Mia slippers'$$),
     'nobody can claim a removed wish');
+
+  -------------------------------------------------------------------------
+  -- Linked Amazon lists: only the list's own editors see or change them
+  -------------------------------------------------------------------------
+  perform wb_test.as_user('mia');
+  insert into public.linked_lists (family_id, owner_id, url, name)
+    values (v_family, wb_test.id('mia'), 'https://www.amazon.com/hz/wishlist/ls/TESTMIA1', 'Mia list');
+  perform wb_test.check(wb_test.rows('select * from public.linked_lists') = 1, 'Mia sees her own linked Amazon list');
+  perform wb_test.as_user('sarah');
+  perform wb_test.check(wb_test.rows('select * from public.linked_lists') = 0, 'Sarah cannot see Mia''s linked list');
+  update public.linked_lists set url = 'https://evil.invalid/x';
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 0, 'Sarah cannot change Mia''s linked list');
+  perform wb_test.check(wb_test.fails($$insert into public.linked_lists (family_id, owner_id, url) values ($$ || quote_literal(v_family) || $$, $$ || quote_literal(wb_test.id('mia')) || $$, 'https://www.amazon.com/hz/wishlist/ls/X1')$$),
+    'Sarah cannot link a list to Mia''s wishes');
+  perform wb_test.check(not wb_test.fails($$insert into public.linked_lists (family_id, kid_id, url) values ($$ || quote_literal(v_family) || $$, $$ || quote_literal(v_kid) || $$, 'https://www.amazon.com/hz/wishlist/ls/TESTLEO1')$$),
+    'Sarah (Leo''s manager) can link an Amazon list to Leo''s wishes');
+  perform wb_test.as_user('jo');
+  perform wb_test.check(wb_test.rows('select * from public.linked_lists') = 0, 'Jo (not a manager) sees no linked lists');
+  delete from public.linked_lists;
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 0, 'Jo cannot remove anyone''s linked list');
+  perform wb_test.as_user('out');
+  perform wb_test.check(wb_test.fails($$insert into public.linked_lists (family_id, owner_id, url) values ($$ || quote_literal(v_family) || $$, auth.uid(), 'https://www.amazon.com/hz/wishlist/ls/X2')$$),
+    'an outsider cannot add a linked list to the family');
+  perform wb_test.as_user('mia');
+  delete from public.linked_lists;
+  perform wb_test.check(wb_test.rows('select * from public.linked_lists') = 0,
+    'Mia can stop checking her Amazon list');
 
   -------------------------------------------------------------------------
   -- Logins: usernames can't be hijacked, PINs never readable

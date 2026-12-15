@@ -108,7 +108,8 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [build, shield-tests]
+    # After the database changes, so the new app never talks to an old database.
+    needs: [build, shield-tests, supabase]
     runs-on: ubuntu-latest
     permissions:
       pages: write
