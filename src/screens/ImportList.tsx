@@ -271,7 +271,7 @@ export function ImportList() {
     const kid = target.startsWith('k:') ? target.slice(2) : null;
     const now = Date.now() / 1000;
     try {
-      // Remember each Amazon list, so "Check for new items" can look again later.
+      // Remember each Amazon list, so "Add new items from Amazon" can look again later.
       const linkOf = new Set<string>();
       for (const src of sources) {
         const id = await rememberList(data, { uid, kid, url: src.url, name: src.name, occasion });
@@ -279,7 +279,7 @@ export function ImportList() {
       }
       if (picked.length === 0) {
         await reload();
-        toast(linkOf.size ? 'Boxy will remember this list. Tap Check for new items any time.' : 'Nothing new to add');
+        toast(linkOf.size ? 'Boxy will remember this list. Tap Add new items from Amazon any time.' : 'Nothing new to add');
         back(kid && kid !== myKid?.id ? 'k/' + kid : 'me');
         return;
       }
@@ -519,7 +519,7 @@ export function ImportList() {
             </div>
           </div>
 
-          <p className="hint">You can change anything later by tapping the wish.{sources.length > 0 && <> Boxy will remember this Amazon list, so next time just tap <b>Check for new items</b> on your list.</>}</p>
+          <p className="hint">You can change anything later by tapping the wish.{sources.length > 0 && <> Boxy will remember this Amazon list, so next time just tap <b>Add new items from Amazon</b> on your list.</>}</p>
           {err && <div className="error" role="alert">{err}</div>}
           <div className="sticky-bottom">
             <button className="btn btn-primary btn-block" disabled={busy || (picked.length === 0 && sources.length === 0)} onClick={add}>

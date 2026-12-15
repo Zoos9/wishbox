@@ -199,9 +199,9 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
             <button type="button" className="option check-card" onClick={() => go('check' + (kind === 'k' ? '?kid=' + id : ''))}>
               <span className="option-icon"><Icon name="refresh" /></span>
               <span className="grow" style={{ minWidth: 0 }}>
-                <b>Check for new items</b>
+                <b>Add new items from Amazon</b>
                 <small className="clamp1">
-                  {!links.length ? 'For your Amazon wish list' : `${links.length > 1 ? links.length + ' Amazon lists' : 'Amazon list'} · last checked ${checkedAgo(latest)}`}
+                  {!links.length ? 'Quick one-time setup' : `${links.length > 1 ? links.length + ' lists · l' : 'L'}ast checked ${checkedAgo(latest)}`}
                 </small>
               </span>
               <Icon name="back" size={18} style={{ transform: 'rotate(180deg)', opacity: 0.5 }} />

@@ -30,7 +30,7 @@ interface Result {
 }
 
 /**
- * "Check for new items": look at the Amazon lists this Wishbox list came from
+ * "Add new items from Amazon": look at the Amazon lists this Wishbox list came from
  * again, and offer what's new in one tap.
  *
  * It only ever ADDS. It never removes, flags or counts wishes that aren't on
@@ -159,7 +159,7 @@ export function CheckList() {
     <main className="screen no-nav">
       <div className="top top-festive">
         <button type="button" className="link-btn" onClick={() => back(home)}>{phase === 'done' && fresh.length === 0 ? 'Back' : 'Cancel'}</button>
-        <div className="top-text center"><h1 style={{ fontSize: 22 }}>{kid && !person?.shielded ? `Update ${person?.name ?? 'list'}` : 'Update my list'}</h1></div>
+        <div className="top-text center"><h1 style={{ fontSize: 22 }}>New from Amazon</h1></div>
         <span style={{ width: 56 }} />
       </div>
 
@@ -192,7 +192,7 @@ export function CheckList() {
             <div className="empty" style={{ paddingTop: 8 }}>
               <Boxy size={100} mood="happy" bounce />
               <b>All caught up!</b>
-              <p className="hint">Nothing new on {results.length === 1 ? `“${results[0].name ?? 'your Amazon list'}”` : 'your Amazon lists'}. Add something on Amazon and tap Check again any time.</p>
+              <p className="hint">Nothing new on {results.length === 1 ? `“${results[0].name ?? 'your Amazon list'}”` : 'your Amazon lists'}. Add something on Amazon, then come back and tap Add new items from Amazon.</p>
             </div>
           )}
 

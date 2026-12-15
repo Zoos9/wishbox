@@ -1,5 +1,5 @@
 // Linked Amazon lists: Wishbox remembers which Amazon wish list a Wishbox list
-// was imported from, so "Check for new items" can look at it again later.
+// was imported from, so "Add new items from Amazon" can look at it again later.
 import { supabase } from './supabase';
 import type { FamilyData } from './store';
 import type { LinkedList, Occasion } from './types';
