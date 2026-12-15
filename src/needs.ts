@@ -1,5 +1,5 @@
 import type { FamilyData } from './store';
-import type { Item, Occasion, Person } from './types';
+import type { Item, Occasion, OffListGift, Person } from './types';
 import { daysUntilChristmas, itemState } from './lib';
 import { daysToBirthday } from './theme';
 
@@ -34,6 +34,11 @@ export function itemsOf(data: FamilyData, p: Pick<Person, 'kind' | 'id'>): Item[
   return data.items.filter((i) => !i.deleted_at && (p.kind === 'u' ? i.owner_id === p.id : i.kid_id === p.id));
 }
 
+/** Gifts for this person that aren't on their list (from anyone I can see). */
+export function offListOf(data: FamilyData, p: Pick<Person, 'kind' | 'id'>): OffListGift[] {
+  return data.offList.filter((g) => (p.kind === 'u' ? g.owner_id === p.id : g.kid_id === p.id));
+}
+
 /** Birthday and Christmas for a person, soonest first (birthday only when known). */
 function eventsFor(p: Person): { occasion: Event; days: number }[] {
   const out: { occasion: Event; days: number }[] = [{ occasion: 'christmas', days: daysUntilChristmas() }];
@@ -63,14 +68,17 @@ export function myGiftIds(data: FamilyData, uid: string): Set<string> {
 }
 
 /**
- * Which occasion each of my gifts for this person counts for.
- * A wish picked for Christmas or a birthday counts for that. An "anytime" wish
- * counts for ONE occasion: the soonest one not already covered, so one gift
- * never quietly covers both a birthday and Christmas.
+ * Which occasion each of my gifts for this person counts for (wish ids and
+ * off-list gift ids alike). A gift picked for Christmas or a birthday counts
+ * for that. An "anytime" gift counts for ONE occasion: the soonest one not
+ * already covered, so one gift never quietly covers both a birthday and Christmas.
  */
-export function assignGifts(data: FamilyData, p: Person, mine: Set<string>): Map<string, Event> {
+export function assignGifts(data: FamilyData, p: Person, mine: Set<string>, uid?: string): Map<string, Event> {
   const out = new Map<string, Event>();
-  const gifts = itemsOf(data, p).filter((i) => mine.has(i.id));
+  const gifts: { id: string; occasion: Occasion; created_at: string }[] = [
+    ...itemsOf(data, p).filter((i) => mine.has(i.id)),
+    ...(uid ? offListOf(data, p).filter((g) => g.giver_id === uid) : []),
+  ];
   const covered = new Set<Event>();
   for (const i of gifts) if (i.occasion !== 'anytime') { out.set(i.id, i.occasion); covered.add(i.occasion); }
   const events = eventsFor(p);
@@ -103,7 +111,7 @@ export function giftPlan(data: FamilyData, people: Person[], uid: string): GiftP
   let xCovered = 0;
   const xNeed: Person[] = [];
   for (const p of others) {
-    const gifts = assignGifts(data, p, mine);
+    const gifts = assignGifts(data, p, mine, uid);
     gifts.forEach((v, k) => giftFor.set(k, v));
     const has = new Set(gifts.values());
     if (has.has('christmas')) xCovered++;
@@ -131,7 +139,7 @@ export function giftForLabel(data: FamilyData, people: Person[], uid: string, it
   if (!p) return '';
   const mine = myGiftIds(data, uid);
   mine.add(item.id);
-  const occ = assignGifts(data, p, mine).get(item.id);
+  const occ = assignGifts(data, p, mine, uid).get(item.id);
   if (!occ) return '';
   return occ === 'birthday' ? `for ${p.name.endsWith('s') ? p.name + "'" : p.name + "'s"} birthday` : 'for Christmas';
 }

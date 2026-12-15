@@ -475,3 +475,12 @@ html.big-text { zoom: 1.15; }
   .spinner { min-height: 60dvh; }
   .pictures { min-height: calc(100dvh - 120px); }
 }
+
+/* Off-list gifts: pick who it's for */
+.who-pick { display: flex; gap: 8px; flex-wrap: wrap; }
+.who-pick button { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 4px 14px 4px 4px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); font-weight: 800; font-size: 15px; min-height: 44px; color: inherit; }
+.who-pick button[aria-checked="true"] { box-shadow: inset 0 0 0 3px var(--seg-on); }
+.offlist-row { display: flex; gap: 12px; align-items: flex-start; }
+.offlist-icon { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; flex-shrink: 0; background: var(--grape-soft); color: var(--grape-dark); }
+.offlist-add { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 0; font-weight: 800; font-size: 15px; color: var(--grape-dark); min-height: 44px; text-align: left; }
+.offlist-row:disabled { opacity: 1; cursor: default; }

@@ -115,7 +115,8 @@ export function Home() {
   // Boxy shows how you're doing: peeking while people still need a gift from you,
   // cheering once everyone's covered, napping once every gift is bought too.
   const stillToBuy = data.claims.some((c) => c.user_id === uid && c.status === 'planned' && !data.items.find((i) => i.id === c.item_id)?.deleted_at)
-    || data.groups.some((g) => g.organizer_id === uid && g.status === 'open');
+    || data.groups.some((g) => g.organizer_id === uid && g.status === 'open')
+    || data.offList.some((g) => g.giver_id === uid && g.status === 'planned');
   const boxyMood = others.length === 0 ? 'happy' : needs.length > 0 ? 'peek' : stillToBuy ? 'happy' : 'sleep';
   const boxySays = others.length === 0 ? '' : needs.length > 0
     ? `${needs.length} ${needs.length === 1 ? 'person still needs' : 'people still need'} a gift from you`

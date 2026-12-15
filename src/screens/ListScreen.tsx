@@ -3,9 +3,10 @@ import { useStore } from '../store';
 import { Avatar, Boxy, Empty, Header, Icon, Nav } from '../components/ui';
 import { ItemCard } from '../components/ItemCard';
 import { ClaimSheet } from './ClaimSheet';
+import { OffListSheet } from './OffListSheet';
 import { ageOn, back, daysUntilChristmas, go, itemState, nextBirthday, possessive, queryParam, shortDate } from '../lib';
-import { BDAY_WINDOW } from '../needs';
-import type { Item, Occasion } from '../types';
+import { BDAY_WINDOW, OCCASION_LABEL, offListOf } from '../needs';
+import type { Item, Occasion, OffListGift } from '../types';
 import { Balloons, Bunting } from '../components/Festive';
 import { appTheme, daysToBirthday, listTheme } from '../theme';
 import { checkedAgo, linksFor } from '../linked';
@@ -24,6 +25,8 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const [claiming, setClaiming] = useState<Item | null>(null);
   // Sitting with your kid going through their list: hide every claim from view.
   const [kidMode, setKidMode] = useState(false);
+  // Logging (true) or changing a gift for this person that isn't on their list.
+  const [offList, setOffList] = useState<OffListGift | true | null>(null);
   // Just added a wish: scroll to it and make it glow.
   const [fresh] = useState(() => queryParam('new'));
   useEffect(() => {
@@ -251,6 +254,35 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
             )}
           </>
         )}
+        {!mine && (() => {
+          // Gifts family got this person that aren't on the list (never shown to the person).
+          const off = offListOf(data, person);
+          return (
+            <section className={off.length ? 'card list' : 'list'} style={{ gap: 10 }}>
+              {off.length > 0 && <h2 style={{ fontSize: 18 }}>Gifts not on the list</h2>}
+              {off.map((g) => {
+                const yours = g.giver_id === uid;
+                return (
+                  <button key={g.id} type="button" className="offlist-row" disabled={!yours}
+                    style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit', font: 'inherit' }}
+                    onClick={() => yours && setOffList(g)}>
+                    <span className="offlist-icon" style={{ width: 44, height: 44, borderRadius: 12 }}><Icon name="gift" size={22} /></span>
+                    <span className="item-body">
+                      <span className="item-title">{g.title}</span>
+                      <span className="item-meta">
+                        {yours ? 'You' : data.profiles[g.giver_id]?.display_name || 'Someone'} · {g.status === 'bought' ? 'bought' : 'planned'}
+                        {g.occasion !== 'anytime' ? ' · ' + OCCASION_LABEL[g.occasion] : ''}{yours ? ' · change' : ''}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+              <button type="button" className="offlist-add" onClick={() => setOffList(true)}>
+                <Icon name="plus" size={18} stroke={2.6} /> Got {person.name} something not on the list?
+              </button>
+            </section>
+          );
+        })()}
         {mine && all.length > 0 && <p className="hint center">Tap a wish to edit it</p>}
         {kind === 'k' && person.managed && (
           <a className="note-card" href={`#/kid/${id}/settings`}>
@@ -262,6 +294,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
       <Nav active={mine && kind === 'u' ? 'me' : 'home'}
         add={person.shielded ? 'add' : kind === 'k' && person.managed ? `add?kid=${id}` : null} />
       {claiming && <ClaimSheet item={claiming} onClose={() => setClaiming(null)} canEdit={canEdit} />}
+      {offList && <OffListSheet person={person} gift={offList === true ? undefined : offList} onClose={() => setOffList(null)} />}
     </>
   );
 }

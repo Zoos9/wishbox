@@ -2,7 +2,7 @@
 -- It creates six pretend family members, has them try to peek at claims on
 -- their own lists, and then deliberately stops with an error so that NOTHING
 -- is saved. Success looks like:
---   ERROR: ALL GOOD - SURPRISE SHIELD: 57 checks passed (rolled back)
+--   ERROR: ALL GOOD - SURPRISE SHIELD: 78 checks passed (rolled back)
 -- Any other error names the check that failed.
 
 drop schema if exists wb_test cascade;
@@ -281,6 +281,74 @@ begin
   delete from public.linked_lists;
   perform wb_test.check(wb_test.rows('select * from public.linked_lists') = 0,
     'Mia can stop checking her Amazon list');
+
+  -------------------------------------------------------------------------
+  -- Gifts not on a list: the person they're for can never see them
+  -------------------------------------------------------------------------
+  perform wb_test.as_user('sarah');
+  insert into public.off_list_gifts (family_id, owner_id, title, note)
+    values (v_family, wb_test.id('mia'), 'Mia scarf', 'from the market');
+  perform wb_test.check(wb_test.rows('select * from public.off_list_gifts') = 1,
+    'Sarah sees the scarf she got Mia');
+  perform wb_test.as_user('jo');
+  perform wb_test.check(wb_test.rows($$select * from public.off_list_gifts where title = 'Mia scarf'$$) = 1,
+    'Jo sees Sarah''s off-list gift for Mia (so nobody doubles up)');
+  update public.off_list_gifts set title = 'changed' where title = 'Mia scarf';
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 0, 'Jo cannot change Sarah''s off-list gift');
+  delete from public.off_list_gifts where title = 'Mia scarf';
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 0, 'Jo cannot delete Sarah''s off-list gift');
+  perform wb_test.check(wb_test.fails(format($$insert into public.off_list_gifts (family_id, owner_id, giver_id, title) values (%L, %L, %L, 'in sarah''s name')$$, v_family, wb_test.id('mia'), wb_test.id('sarah'))),
+    'Jo cannot log a gift in Sarah''s name');
+
+  perform wb_test.as_user('mia');
+  perform wb_test.check(wb_test.rows('select * from public.off_list_gifts') = 0,
+    'PEEK: Mia cannot see the off-list gift Sarah got her');
+  perform wb_test.check(wb_test.rows($$select * from public.off_list_gifts where owner_id = auth.uid()$$) = 0,
+    'PEEK: Mia asks for gifts for herself and gets nothing');
+  perform wb_test.check(not public.can_see_gifts_for(v_family, wb_test.id('mia'), null),
+    'PEEK: the gift shield function says no to Mia');
+  perform wb_test.check(wb_test.fails(format($$insert into public.off_list_gifts (family_id, owner_id, title) values (%L, %L, 'probe')$$, v_family, wb_test.id('mia'))),
+    'PEEK: Mia cannot log a gift for herself to probe');
+  update public.off_list_gifts set status = 'planned' where true;
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 0, 'PEEK: Mia cannot touch off-list gifts with a blind update');
+  delete from public.off_list_gifts where true;
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 0, 'PEEK: Mia cannot delete off-list gifts blind');
+
+  perform wb_test.as_user('sarah');
+  perform wb_test.check(wb_test.fails(format($$update public.off_list_gifts set owner_id = %L where title = 'Mia scarf'$$, wb_test.id('jo'))),
+    'Sarah cannot move the scarf onto someone else');
+  perform wb_test.check(wb_test.fails(format($$update public.off_list_gifts set owner_id = %L where title = 'Mia scarf'$$, wb_test.id('sarah'))),
+    'PEEK: Sarah cannot move a gift onto herself');
+  update public.off_list_gifts set status = 'planned', title = 'Mia red scarf' where title = 'Mia scarf';
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 1, 'Sarah can edit her own off-list gift');
+
+  -- Leo has a login now: his managers still see gifts for him, Leo never does
+  perform wb_test.as_user('jo');
+  insert into public.off_list_gifts (family_id, kid_id, title, occasion)
+    values (v_family, v_kid, 'Leo kite', 'birthday');
+  perform wb_test.as_user('adam');
+  perform wb_test.check(wb_test.rows('select * from public.off_list_gifts where kid_id is not null') = 1,
+    'Adam (Leo''s manager) sees Jo''s off-list gift for Leo');
+  perform wb_test.as_user('leo');
+  perform wb_test.check(wb_test.rows('select * from public.off_list_gifts where kid_id is not null') = 0,
+    'PEEK: Leo cannot see off-list gifts for him');
+  perform wb_test.check(wb_test.fails(format($$insert into public.off_list_gifts (family_id, kid_id, title) values (%L, %L, 'probe')$$, v_family, v_kid)),
+    'PEEK: Leo cannot log a gift for himself');
+
+  perform wb_test.as_user('out');
+  perform wb_test.check(wb_test.rows('select * from public.off_list_gifts') = 0, 'outsider sees no off-list gifts');
+  perform wb_test.check(wb_test.fails(format($$insert into public.off_list_gifts (family_id, owner_id, title) values (%L, %L, 'x')$$, v_family, wb_test.id('mia'))),
+    'an outsider cannot log a gift for someone in the family');
+  perform wb_test.as_user('jo');
+  perform wb_test.check(wb_test.fails(format($$insert into public.off_list_gifts (family_id, owner_id, title) values (%L, %L, 'x')$$, v_family, wb_test.id('out'))),
+    'Jo cannot log a gift for someone outside the family');
+  perform wb_test.as_user(null);
+  perform wb_test.check(wb_test.fails('select * from public.off_list_gifts'), 'signed-out visitor cannot read off-list gifts');
 
   -------------------------------------------------------------------------
   -- Logins: usernames can't be hijacked, PINs never readable

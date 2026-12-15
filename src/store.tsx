@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type {
-  Claim, Family, GiftGroup, GroupMember, Item, Kid, KidManager, LinkedList, Member, Person, Profile,
+  Claim, Family, GiftGroup, GroupMember, Item, Kid, KidManager, LinkedList, Member, OffListGift, Person, Profile,
 } from './types';
 
 export interface FamilyData {
@@ -20,6 +20,8 @@ export interface FamilyData {
   inviteCode: string | null;
   /** Amazon lists that lists I can edit came from (only their editors can see these). */
   linkedLists: LinkedList[];
+  /** Gifts for people that aren't on their lists (never includes gifts for me). */
+  offList: OffListGift[];
 }
 
 interface Store {
@@ -102,7 +104,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setNoFamily(false);
       const family = fams.find((f) => f.id === familyId) ?? fams[0];
 
-      const [members, kids, items, claims, groups, invite, linked] = await Promise.all([
+      const [members, kids, items, claims, groups, invite, linked, offList] = await Promise.all([
         supabase.from('family_members').select('*').eq('family_id', family.id),
         supabase.from('kids').select('*').eq('family_id', family.id).order('created_at'),
         supabase.from('items').select('*').eq('family_id', family.id),
@@ -110,6 +112,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         supabase.from('gift_groups').select('*'),
         supabase.from('family_invites').select('code').eq('family_id', family.id).maybeSingle(),
         supabase.from('linked_lists').select('*').eq('family_id', family.id).order('created_at'),
+        supabase.from('off_list_gifts').select('*').eq('family_id', family.id).order('created_at'),
       ]);
       const kidRows = must(kids) as Kid[];
       const kidIds = kidRows.map((k) => k.id);
@@ -140,6 +143,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         inviteCode: invite.data?.code ?? null,
         // Not fatal if it fails: the rest of the app works without it.
         linkedLists: (linked.data ?? []) as LinkedList[],
+        offList: (offList.data ?? []) as OffListGift[],
       });
       setError(null);
     } catch (e) {
@@ -157,7 +161,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let t: number | undefined;
     const bump = () => { window.clearTimeout(t); t = window.setTimeout(() => reload(), 400); };
     const ch = supabase.channel('family-' + data.family.id);
-    for (const table of ['items', 'claims', 'gift_groups', 'gift_group_members']) {
+    for (const table of ['items', 'claims', 'gift_groups', 'gift_group_members', 'off_list_gifts']) {
       ch.on('postgres_changes', { event: '*', schema: 'public', table }, bump);
     }
     ch.subscribe();
