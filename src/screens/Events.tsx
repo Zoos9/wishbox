@@ -11,7 +11,7 @@ export function Events() {
   const uid = session!.user.id;
   const plan = giftPlan(data, people, uid);
   const mine = myGiftIds(data, uid);
-  const hasBdayGift = (p: typeof people[number]) => [...assignGifts(data, p, mine).values()].includes('birthday');
+  const hasBdayGift = (p: typeof people[number]) => [...assignGifts(data, p, mine, uid).values()].includes('birthday');
   const xmasDays = daysUntilChristmas(now);
   const bdays = people
     .map((p) => ({ p, when: nextBirthday(p.birthday, now) }))

@@ -76,6 +76,20 @@ export interface Claim {
   updated_at: string;
 }
 
+/** A gift for someone that isn't on their wish list ("I got Mia a scarf"). Hidden from Mia. */
+export interface OffListGift {
+  id: string;
+  family_id: string;
+  giver_id: string;
+  owner_id: string | null;
+  kid_id: string | null;
+  title: string;
+  note: string | null;
+  occasion: Occasion;
+  status: 'planned' | 'bought';
+  created_at: string;
+}
+
 export interface GiftGroup {
   id: string;
   item_id: string;

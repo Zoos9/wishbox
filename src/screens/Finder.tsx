@@ -4,9 +4,10 @@ import { must, useStore } from '../store';
 import { Avatar, Boxy, Header, Icon, Nav, Thumb } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
 import { confetti, ClaimSheet } from './ClaimSheet';
+import { OffListSheet } from './OffListSheet';
 import { friendly, money, nextBirthday, possessive, shortDate } from '../lib';
 import { giftForLabel, giftPlan } from '../needs';
-import type { Item } from '../types';
+import type { Item, Person } from '../types';
 
 /** How many open wishes to show per person before "See all". */
 const PER_PERSON = 4;
@@ -21,6 +22,8 @@ export function Finder() {
   // People who just got covered: they fold away gently instead of vanishing.
   const [done, setDone] = useState<{ key: string; text: string }[]>([]);
   const [open, setOpen] = useState<Item | null>(null);
+  // Marking someone off with a gift that isn't on their list.
+  const [offFor, setOffFor] = useState<Person | null>(null);
   if (!data) return null;
   const uid = session!.user.id;
   const { needs, covered, others } = giftPlan(data, people, uid);
@@ -127,6 +130,9 @@ export function Finder() {
                   )}
                 </div>
               )}
+              <button type="button" className="offlist-add" onClick={() => setOffFor(p)}>
+                <Icon name="plus" size={18} stroke={2.6} /> Got {p.name} something not on the list?
+              </button>
             </section>
           );
         })}
@@ -137,6 +143,7 @@ export function Finder() {
       </main>
       <Nav active="gifts" />
       {open && <ClaimSheet item={open} onClose={() => setOpen(null)} canEdit={false} />}
+      {offFor && <OffListSheet person={offFor} onClose={() => setOffFor(null)} />}
     </>
   );
 }
