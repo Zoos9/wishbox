@@ -43,6 +43,8 @@ jobs:
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
       - name: Try to peek
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/surprise_shield_test.sql
+      - name: Photo storage and naming budget
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/gift_photos_test.sql
 
   build:
     runs-on: ubuntu-latest
@@ -99,11 +101,12 @@ jobs:
       - name: Auth settings
         if: steps.check.outputs.ready == 'true'
         run: npx --yes $SUPABASE_CLI config push --yes
-      - name: Functions (link reader, accounts)
+      - name: Functions (link reader, accounts, gift naming)
         if: steps.check.outputs.ready == 'true'
         run: |
           npx --yes $SUPABASE_CLI functions deploy unfurl --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
           npx --yes $SUPABASE_CLI functions deploy import-list --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
+          npx --yes $SUPABASE_CLI functions deploy name-gift --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
           npx --yes $SUPABASE_CLI functions deploy account --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
 
   deploy:

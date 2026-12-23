@@ -156,6 +156,9 @@ export function Family() {
           ))}
           <p className="hint" style={{ margin: '6px 0 10px' }}>Kids without a phone get a list that their parents run. Parents can see what's claimed so nobody doubles up.</p>
           <button className="btn btn-soft btn-block" onClick={() => go('kid/new')}><Icon name="plus" /> Add a kid</button>
+          {kids.some((k) => k.managed) && (
+            <button className="btn btn-white btn-block" style={{ marginTop: 10 }} onClick={() => go('thanks')}><Icon name="mail" /> Thank-you list</button>
+          )}
         </section>
 
         {data.families.length > 1 && (

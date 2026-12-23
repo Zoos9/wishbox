@@ -15,10 +15,13 @@ and others chip in (no payments in the app).
 - `supabase/migrations/`: the database and its row-level security rules.
   The "surprise shield" lives in `can_see_claims_as()`: claims and group gifts
   are hidden by the server from the person the wish is for.
-- `supabase/tests/surprise_shield_test.sql`: 46 checks where family members try
+- `supabase/tests/surprise_shield_test.sql`: checks where family members try
   to peek and must fail. Runs on every push (see `.github/workflows/deploy.yml`),
   and again against the live database after each deploy, always rolled back.
 - `supabase/functions/account/`: makes logins (username + PIN) and resets PINs.
+- `supabase/functions/name-gift/`: names a present from a photo for the thank-you
+  list, using Claude. Stops at $1 a day for the whole app. Without its key the app
+  works the same and parents type the names.
 - `supabase/functions/unfurl/`: reads a product link for its name, photo and price.
   Stores that block it fall back to typing the details in.
 - Sign-in is a username + 6-digit PIN, no email. Accounts are made by the
@@ -31,6 +34,9 @@ and others chip in (no payments in the app).
 | --- | --- |
 | `SUPABASE_ACCESS_TOKEN` | Supabase personal access token |
 | `SUPABASE_DB_PASSWORD` | Database password of the `wishbox` project |
+
+Photo naming needs one more secret, set in Supabase (not GitHub) under Edge
+Functions > Secrets: `ANTHROPIC_API_KEY`, a key from platform.claude.com.
 
 Pages source must be set to **GitHub Actions**.
 

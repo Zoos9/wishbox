@@ -212,6 +212,17 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
           );
         })()}
 
+        {kind === 'k' && person.managed && !kidMode && (
+          <button type="button" className="option check-card" onClick={() => go('thanks?kid=' + id)}>
+            <span className="option-icon"><Icon name="mail" /></span>
+            <span className="grow" style={{ minWidth: 0 }}>
+              <b>{possessive(person.name)} thank-you list</b>
+              <small className="clamp1">Presents {person.name} was given, and who to thank</small>
+            </span>
+            <Icon name="back" size={18} style={{ transform: 'rotate(180deg)', opacity: 0.5 }} />
+          </button>
+        )}
+
         {all.length === 0 ? (
           <Empty title={person.shielded ? 'Your list is empty' : `${person.name} hasn't added wishes yet`} mood={mine ? 'happy' : 'sleep'}>
             <p>{mine ? 'Paste a link from any store, type an idea, or import a whole Amazon wish list.' : 'Check back soon. Boxy will keep an eye out.'}</p>

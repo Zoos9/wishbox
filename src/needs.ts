@@ -39,6 +39,17 @@ export function offListOf(data: FamilyData, p: Pick<Person, 'kind' | 'id'>): Off
   return data.offList.filter((g) => (p.kind === 'u' ? g.owner_id === p.id : g.kid_id === p.id));
 }
 
+/**
+ * Is it present-opening season for my kids? From just before Christmas through
+ * January, and around each kid's birthday. That's when Home offers the thank-you list.
+ */
+export function thanksSeason(people: Person[], now = new Date()): boolean {
+  const kids = people.filter((p) => p.kind === 'k' && p.managed);
+  if (!kids.length) return false;
+  if ((now.getMonth() === 11 && now.getDate() >= 20) || now.getMonth() === 0) return true;
+  return kids.some((k) => { const d = daysToBirthday(k); return d != null && (d <= 1 || d >= 365 - 21); });
+}
+
 /** Birthday and Christmas for a person, soonest first (birthday only when known). */
 function eventsFor(p: Person): { occasion: Event; days: number }[] {
   const out: { occasion: Event; days: number }[] = [{ occasion: 'christmas', days: daysUntilChristmas() }];
