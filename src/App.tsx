@@ -16,6 +16,7 @@ import { Events } from './screens/Events';
 import { Family } from './screens/Family';
 import { AddKid, KidSettings } from './screens/Kids';
 import { GroupGift } from './screens/GroupGift';
+import { Thanks } from './screens/Thanks';
 import { Install } from './screens/Install';
 import { appTheme } from './theme';
 import { cleanSharedTitle, routeFor } from './share';
@@ -136,6 +137,8 @@ export function App() {
       screen = <GroupGift key={route[1]} itemId={route[1]} />; break;
     case 'finder':
       screen = <Finder />; break;
+    case 'thanks':
+      screen = <Thanks key={window.location.hash} />; break;
     case 'install':
       screen = <Install />; break;
     default:

@@ -64,6 +64,11 @@ export function daysBetween(a: Date, b: Date): number {
   return Math.round((ub - ua) / 86400000);
 }
 
+/** Today (or any day) as 2026-12-25, in the phone's own time zone. */
+export function isoDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function shortDate(d: Date): string {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }

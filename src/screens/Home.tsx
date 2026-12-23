@@ -5,7 +5,7 @@ import { supabase } from '../supabase';
 import { tintFor } from '../components/ItemCard';
 import { StringLights, ThemeBadge } from '../components/Festive';
 import { appTheme, listTheme } from '../theme';
-import { BDAY_WINDOW, giftPlan } from '../needs';
+import { BDAY_WINDOW, giftPlan, thanksSeason } from '../needs';
 import { ageOn, itemState, nextBirthday, shortDate, daysBetween, go, possessive } from '../lib';
 import { copySigninPass, isMobile, isStandalone } from '../pass';
 import { inviteUrl } from './Family';
@@ -110,6 +110,8 @@ export function Home() {
 
   const { others, needs, covered, bdayCards, xDays, xmasSoon, xCovered, xNeed } = giftPlan(data, people, uid);
   const xWho = xNeed.length > 3 ? xNeed.slice(0, 2).map((p) => p.name).join(', ') + ` +${xNeed.length - 2} more` : xNeed.map((p) => p.name).join(', ');
+
+  const toThank = data.received.filter((g) => !g.thanked_at).length;
 
   const xmas = appTheme() === 'christmas';
   // Boxy shows how you're doing: peeking while people still need a gift from you,
@@ -228,6 +230,19 @@ export function Home() {
             <span className="btn btn-small btn-primary">Answer</span>
           </a>
         ))}
+
+        {(toThank > 0 || thanksSeason(people)) && (
+          <div className="option thanks-card">
+            <a href="#/thanks">
+              <span className="option-icon"><Icon name="mail" /></span>
+              <span className="grow">
+                <b>{toThank > 0 ? `${toThank} ${toThank === 1 ? 'thank-you' : 'thank-yous'} to go` : 'Thank-you list'}</b>
+                <small>{toThank > 0 ? 'See who gave what' : 'Remember who gave your kids what'}</small>
+              </span>
+            </a>
+            <button type="button" className="btn btn-small btn-primary" onClick={() => go('thanks?log=1')}><Icon name="camera" size={20} /> Log a gift</button>
+          </div>
+        )}
 
         {askBday && !me.birthday && !installCard && !people.some((p) => p.kind === 'k' && p.isMe) && <BirthdayCard onDone={() => setAskBday(false)} />}
 

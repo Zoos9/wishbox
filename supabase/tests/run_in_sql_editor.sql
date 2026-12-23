@@ -69,6 +69,8 @@ declare
   v_group  uuid;
   v_n      bigint;
   v_affected bigint;
+  v_photo  text;
+  v_jokid  uuid;
 begin
   -------------------------------------------------------------------------
   -- Cast: one family (Adam, Sarah, Jo, Mia), Leo the kid, and an outsider.
@@ -349,6 +351,49 @@ begin
     'Jo cannot log a gift for someone outside the family');
   perform wb_test.as_user(null);
   perform wb_test.check(wb_test.fails('select * from public.off_list_gifts'), 'signed-out visitor cannot read off-list gifts');
+
+  -------------------------------------------------------------------------
+  -- Thank-you list: only the kid's managers, photos included
+  -------------------------------------------------------------------------
+  perform wb_test.as_user('adam');
+  v_photo := v_family || '/' || wb_test.id('adam') || '/truck.jpg';
+  insert into public.received_gifts (family_id, kid_id, from_name, photo_path)
+    values (v_family, v_kid, 'Mrs Lee next door', v_photo);
+  perform wb_test.check(wb_test.fails(format($$insert into public.received_gifts (family_id, kid_id, from_name) values (%L, %L, 'Jo')$$, v_family, v_kid)),
+    'a received gift needs a name or a photo');
+  perform wb_test.check(public.can_see_gift_photo(v_photo), 'Adam can open the photo he took');
+
+  perform wb_test.as_user('sarah');
+  perform wb_test.check(wb_test.rows('select * from public.received_gifts') = 1, 'Sarah (also Leo''s manager) sees the gift');
+  perform wb_test.check(public.can_see_gift_photo(v_photo), 'Sarah can open its photo');
+  update public.received_gifts set thanked_at = now(), title = 'Toy truck' where kid_id = v_kid;
+  get diagnostics v_affected = row_count;
+  perform wb_test.check(v_affected = 1, 'Sarah can name it and tick off the thank-you');
+
+  perform wb_test.as_user('jo');
+  perform wb_test.check(wb_test.rows('select * from public.received_gifts') = 0, 'Jo (not a manager) sees no received gifts');
+  perform wb_test.check(not public.can_see_gift_photo(v_photo), 'Jo cannot open the photo');
+  perform wb_test.check(wb_test.fails(format($$insert into public.received_gifts (family_id, kid_id, title) values (%L, %L, 'x')$$, v_family, v_kid)),
+    'Jo cannot log a gift for a kid she does not manage');
+  v_jokid := public.create_kid(v_family, 'Pip', null, null, null);
+  perform wb_test.check(wb_test.fails(format($$insert into public.received_gifts (family_id, kid_id, photo_path) values (%L, %L, %L)$$, v_family, v_jokid, v_photo)),
+    'Jo cannot point her own gift at Adam''s photo to open it');
+  insert into public.received_gifts (family_id, kid_id, title) values (v_family, v_jokid, 'Pip drum');
+  perform wb_test.check(wb_test.fails(format($$update public.received_gifts set photo_path = %L where title = 'Pip drum'$$, v_photo)),
+    'nor by editing the gift afterwards');
+  perform wb_test.check(wb_test.fails(format($$update public.received_gifts set kid_id = %L where title = 'Pip drum'$$, v_kid)),
+    'Jo cannot move a gift onto a kid she does not manage');
+
+  perform wb_test.as_user('leo');
+  perform wb_test.check(wb_test.rows('select * from public.received_gifts') = 0, 'Leo''s own login does not see the thank-you list');
+  perform wb_test.as_user('out');
+  perform wb_test.check(wb_test.rows('select * from public.received_gifts') = 0, 'outsider sees no received gifts');
+  perform wb_test.check(not public.can_see_gift_photo(v_photo), 'outsider cannot open the photo');
+  perform wb_test.check(wb_test.fails('select * from public.ai_spend'), 'nobody can read the naming budget');
+  perform wb_test.check(wb_test.fails('select public.ai_reserve(0.001, 1)'), 'nobody can use up the naming budget directly');
+  perform wb_test.check(wb_test.fails('select public.ai_refund(1)'), 'nobody can reset the naming budget');
+  perform wb_test.as_user(null);
+  perform wb_test.check(wb_test.fails('select * from public.received_gifts'), 'signed-out visitor cannot read received gifts');
 
   -------------------------------------------------------------------------
   -- Logins: usernames can't be hijacked, PINs never readable
