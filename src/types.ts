@@ -90,11 +90,12 @@ export interface OffListGift {
   created_at: string;
 }
 
-/** A present a kid was given, for the thank-you list. Only the kid's managers can see it. */
+/** A present someone was given, for the thank-you list: mine (only I see it) or a kid's (their managers see it). */
 export interface ReceivedGift {
   id: string;
   family_id: string;
-  kid_id: string;
+  owner_id: string | null;
+  kid_id: string | null;
   from_name: string | null;
   title: string | null;
   photo_path: string | null;

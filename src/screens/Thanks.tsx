@@ -3,12 +3,12 @@ import { supabase } from '../supabase';
 import { must, useStore } from '../store';
 import { Avatar, Boxy, Empty, Header, Icon, Nav, Thumb } from '../components/ui';
 import { tintFor } from '../components/ItemCard';
-import { GiftLogSheet } from './GiftLogSheet';
-import { back, friendly, go, queryParam, shortDate } from '../lib';
+import { GiftLogSheet, ME } from './GiftLogSheet';
+import { back, friendly, queryParam, shortDate } from '../lib';
 import { nameSavedPhoto, namingOn, usePhotoUrls } from '../giftPhotos';
 import type { ReceivedGift } from '../types';
 
-/** The thank-you list: what my kids were given, who by, and which thank-yous are done. */
+/** The thank-you list: what I and my kids were given, who by, and which thank-yous are done. */
 export function Thanks() {
   const { data, people, reload, toast } = useStore();
   const [sheet, setSheet] = useState<ReceivedGift | true | null>(() => (queryParam('log') ? true : null));
@@ -18,31 +18,22 @@ export function Thanks() {
   const [naming, setNaming] = useState<string | null>(null);
 
   const kids = people.filter((p) => p.kind === 'k' && p.managed);
-  const kidIds = new Set(kids.map((k) => k.id));
-  const all = (data?.received ?? []).filter((g) => kidIds.has(g.kid_id));
+  const myself = people.find((p) => p.isMe);
+  // Kids first, then me. Without kids it's just my own list.
+  const getters = [
+    ...kids.map((k) => ({ id: k.id, name: k.name, color: k.color })),
+    { id: ME, name: kids.length ? 'Me' : 'My presents', color: myself?.color ?? '#EDE8FF' },
+  ];
+  const getterOf = (g: ReceivedGift) => g.kid_id ?? ME;
+  const all = (data?.received ?? []).filter((g) => getters.some((p) => p.id === getterOf(g)));
   const unnamed = all.filter((g) => !g.title && g.photo_path);
   const urls = usePhotoUrls(all.map((g) => g.photo_path));
   const anyUnnamed = unnamed.length > 0;
   useEffect(() => { if (anyUnnamed) namingOn().then(setAiOn); }, [anyUnnamed]);
   if (!data) return null;
 
-  if (kids.length === 0) {
-    return (
-      <>
-        <main className="screen">
-          <Header title="Thank-you list" onBack={() => back()} />
-          <Empty title="Who got the presents?" mood="peek">
-            <p>Add your kids first. Then snap each present, tap who it's from, and tick off the thank-yous later.</p>
-            <button className="btn btn-primary" onClick={() => go('kid/new')}><Icon name="plus" /> Add a kid</button>
-          </Empty>
-        </main>
-        <Nav active="" />
-      </>
-    );
-  }
-
-  const kid = kids.some((k) => k.id === only) ? only : null;
-  const mine = kid ? all.filter((g) => g.kid_id === kid) : all;
+  const kid = getters.some((p) => p.id === only) ? only : null;
+  const mine = kid ? all.filter((g) => getterOf(g) === kid) : all;
   const todo = mine.filter((g) => !g.thanked_at);
   const done = mine.filter((g) => g.thanked_at);
   const shown = view === 'todo' ? todo : done;
@@ -82,16 +73,16 @@ export function Thanks() {
   return (
     <>
       <main className="screen">
-        <Header title="Thank-you list" sub="Presents your kids were given" onBack={() => back()} />
+        <Header title="Thank-you list" sub={kids.length ? 'Presents you and your kids were given' : 'Presents you were given'} onBack={() => back()} />
 
         <button type="button" className="btn btn-primary btn-block btn-big" onClick={() => setSheet(true)}>
           <Icon name="camera" size={26} /> Log a gift
         </button>
 
-        {all.length > 0 && kids.length > 1 && (
-          <div className="seg seg-scroll" role="group" aria-label="Which kid">
+        {all.length > 0 && getters.length > 1 && (
+          <div className="seg seg-scroll" role="group" aria-label="Who got it">
             <button type="button" aria-pressed={!kid} onClick={() => setOnly(null)}>Everyone</button>
-            {kids.map((k) => <button key={k.id} type="button" aria-pressed={kid === k.id} onClick={() => setOnly(k.id)}>{k.name}</button>)}
+            {getters.map((k) => <button key={k.id} type="button" aria-pressed={kid === k.id} onClick={() => setOnly(k.id)}>{k.name}</button>)}
           </div>
         )}
 
@@ -112,6 +103,7 @@ export function Thanks() {
         {all.length === 0 ? (
           <Empty title="No presents yet" mood="happy">
             <p>As each one is opened, snap it and tap who it's from. When the wrapping paper settles, every thank-you is right here.</p>
+            {kids.length === 0 && <p className="hint">Got kids? <a href="#/kid/new">Add them</a> and you can keep track of theirs too.</p>}
           </Empty>
         ) : shown.length === 0 ? (
           view === 'todo' ? (
@@ -120,11 +112,11 @@ export function Thanks() {
               <div><h2>All thanked!</h2><p className="hint">{done.length ? 'Every thank-you is done. Boxy is impressed.' : 'Nothing here yet.'}</p></div>
             </div>
           ) : <p className="hint center">None done yet. Tap the circle next to a gift once you've said thanks.</p>
-        ) : kids.filter((k) => shown.some((g) => g.kid_id === k.id)).map((k) => {
-          const gifts = shown.filter((g) => g.kid_id === k.id);
+        ) : getters.filter((k) => shown.some((g) => getterOf(g) === k.id)).map((k) => {
+          const gifts = shown.filter((g) => getterOf(g) === k.id);
           return (
             <section key={k.id} className="card list" style={{ gap: 12 }}>
-              <div className="row"><Avatar name={k.name} color={k.color} size={36} /><h2 className="grow" style={{ fontSize: 20 }}>{k.name}</h2><span className="pill-count">{gifts.length}</span></div>
+              <div className="row"><Avatar name={k.id === ME ? myself?.name ?? 'Me' : k.name} color={k.color} size={36} /><h2 className="grow" style={{ fontSize: 20 }}>{k.name}</h2><span className="pill-count">{gifts.length}</span></div>
               {gifts.map((g) => {
                 const what = g.title ?? 'Not named yet';
                 return (

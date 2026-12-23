@@ -4,7 +4,7 @@
 //   { image: <base64 JPEG> }    -> { name } or { reason }
 // reason: 'off' (no API key yet), 'limit' (today's budget is used up), 'unsure'
 // (couldn't tell what it is) or 'busy' (try again later). None of them stop the
-// gift being saved: the app just leaves the name for the parent to type.
+// gift being saved: the app just leaves the name for the person to type.
 //
 // Needs the ANTHROPIC_API_KEY secret in Supabase (Edge Functions > Secrets).
 // The photo goes to Claude to be named and isn't stored by this function.
@@ -32,7 +32,7 @@ const RESERVE = 10_000 * IN_PRICE + MAX_TOKENS * OUT_PRICE;
 /** The app sends photos shrunk to 1024px, well under this. */
 const MAX_BASE64 = 2_000_000;
 
-const PROMPT = `This photo was taken by a parent logging a present their child was given, so they can write thank-you notes later.
+const PROMPT = `This photo was taken by someone logging a present they or their child were given, so they can write thank-you notes later.
 
 Name the present in 2 to 6 words, the way a person would jot it down: "Fisher-Price toy truck", "Blue knit sweater", "LEGO fire station set". Include the brand or product name when you can read it on the item or its box. Use sentence case and no full stop.
 
@@ -49,13 +49,13 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
-  // verify_jwt also lets the public key through, so check there's a real person,
-  // and that they look after a kid's list.
+  // verify_jwt also lets the public key through, so check there's a real person
+  // who belongs to a family.
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: who } = await admin.auth.getUser(token);
   if (!who?.user) return json({ error: 'Sign in first' }, 401);
-  const { data: manages } = await admin.from('kid_managers').select('kid_id').eq('user_id', who.user.id).limit(1);
-  if (!manages?.length) return json({ error: 'Only for people who manage a kid' }, 403);
+  const { data: families } = await admin.from('family_members').select('family_id').eq('user_id', who.user.id).limit(1);
+  if (!families?.length) return json({ error: 'Join a family first' }, 403);
 
   // deno-lint-ignore no-explicit-any
   let body: any;

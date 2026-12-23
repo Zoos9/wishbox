@@ -156,9 +156,6 @@ export function Family() {
           ))}
           <p className="hint" style={{ margin: '6px 0 10px' }}>Kids without a phone get a list that their parents run. Parents can see what's claimed so nobody doubles up.</p>
           <button className="btn btn-soft btn-block" onClick={() => go('kid/new')}><Icon name="plus" /> Add a kid</button>
-          {kids.some((k) => k.managed) && (
-            <button className="btn btn-white btn-block" style={{ marginTop: 10 }} onClick={() => go('thanks')}><Icon name="mail" /> Thank-you list</button>
-          )}
         </section>
 
         {data.families.length > 1 && (
@@ -172,6 +169,11 @@ export function Family() {
           </section>
         )}
 
+        <button type="button" className="option" onClick={() => go('thanks')}>
+          <span className="option-icon"><Icon name="mail" /></span>
+          <span className="grow"><b>Thank-you list</b><small>Presents you were given, and who to thank</small></span>
+          <Icon name="back" size={18} style={{ transform: 'rotate(180deg)', opacity: 0.5 }} />
+        </button>
         <button type="button" className="option" role="switch" aria-checked={big} onClick={() => { setBig(!big); setBigText(!big); }}>
           <span className="option-icon"><Icon name="text" /></span>
           <span className="grow"><b>Bigger text</b><small>Makes everything in Wishbox a bit larger</small></span>
