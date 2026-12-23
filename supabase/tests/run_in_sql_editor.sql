@@ -395,6 +395,27 @@ begin
   perform wb_test.as_user(null);
   perform wb_test.check(wb_test.fails('select * from public.received_gifts'), 'signed-out visitor cannot read received gifts');
 
+  -- Anyone can keep a list of what they were given themselves
+  perform wb_test.as_user('mia');
+  v_photo := v_family || '/' || wb_test.id('mia') || '/scarf.jpg';
+  insert into public.received_gifts (family_id, owner_id, from_name, photo_path) values (v_family, wb_test.id('mia'), 'Sarah', v_photo);
+  perform wb_test.check(wb_test.rows('select * from public.received_gifts') = 1, 'Mia sees her own received gift');
+  perform wb_test.check(wb_test.fails(format($$insert into public.received_gifts (family_id, owner_id, title) values (%L, %L, 'x')$$, v_family, wb_test.id('jo'))),
+    'Mia cannot log a gift as if Jo got it');
+  perform wb_test.check(wb_test.fails(format($$insert into public.received_gifts (family_id, title) values (%L, 'x')$$, v_family)),
+    'a received gift needs someone who got it');
+  perform wb_test.check(wb_test.fails(format($$update public.received_gifts set owner_id = %L$$, wb_test.id('jo'))),
+    'Mia cannot hand her gift to Jo''s list');
+  perform wb_test.check(wb_test.fails(format($$update public.received_gifts set owner_id = null, kid_id = %L$$, v_kid)),
+    'Mia cannot move it onto a kid she does not manage');
+  perform wb_test.as_user('sarah');
+  perform wb_test.check(wb_test.rows('select * from public.received_gifts where owner_id is not null') = 0,
+    'Sarah cannot see what Mia logged, even though she gave it');
+  perform wb_test.check(not public.can_see_gift_photo(v_photo), 'or open its photo');
+  perform wb_test.as_user('out');
+  perform wb_test.check(wb_test.fails(format($$insert into public.received_gifts (family_id, owner_id, title) values (%L, %L, 'x')$$, v_family, wb_test.id('out'))),
+    'outsider cannot log into this family');
+
   -------------------------------------------------------------------------
   -- Logins: usernames can't be hijacked, PINs never readable
   -------------------------------------------------------------------------

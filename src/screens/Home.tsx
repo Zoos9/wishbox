@@ -237,7 +237,7 @@ export function Home() {
               <span className="option-icon"><Icon name="mail" /></span>
               <span className="grow">
                 <b>{toThank > 0 ? `${toThank} ${toThank === 1 ? 'thank-you' : 'thank-yous'} to go` : 'Thank-you list'}</b>
-                <small>{toThank > 0 ? 'See who gave what' : 'Remember who gave your kids what'}</small>
+                <small>{toThank > 0 ? 'See who gave what' : 'Remember who gave you what'}</small>
               </span>
             </a>
             <button type="button" className="btn btn-small btn-primary" onClick={() => go('thanks?log=1')}><Icon name="camera" size={20} /> Log a gift</button>

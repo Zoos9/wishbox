@@ -22,7 +22,7 @@ export interface FamilyData {
   linkedLists: LinkedList[];
   /** Gifts for people that aren't on their lists (never includes gifts for me). */
   offList: OffListGift[];
-  /** Presents that kids I manage were given, for the thank-you list. */
+  /** Presents that I or the kids I manage were given, for the thank-you list. */
   received: ReceivedGift[];
 }
 

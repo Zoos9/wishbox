@@ -11,9 +11,12 @@ import type { Person, ReceivedGift } from '../types';
 const CHIPS_SHOWN = 8;
 const splitNames = (s: string) => s.split(/\s*&\s*/).map((x) => x.trim()).filter(Boolean);
 
+/** Stands for "I got it" where a kid's id would go. */
+export const ME = 'me';
+
 /**
- * Log a present a kid was given: snap it, tap the kid, tap (or type) who it's
- * from. Boxy names it from the photo while the parent carries on; if the gift is
+ * Log a present I or my kid was given: snap it, tap who got it, tap (or type)
+ * who it's from. Boxy names it from the photo while they carry on; if the gift is
  * saved first, the name is added when it arrives. Also edits a logged gift.
  */
 export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; kidId?: string; onClose: () => void }) {
@@ -21,7 +24,8 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
   const [confirmEl, confirm] = useConfirm();
   const uid = session!.user.id;
   const kids = people.filter((p) => p.kind === 'k' && p.managed);
-  const startKid = gift?.kid_id ?? (kids.some((k) => k.id === kidId) ? kidId! : kids.length === 1 ? kids[0].id : null);
+  // Who got it: a kid's id, or ME. With no kids there's nobody else to pick.
+  const startKid = gift ? gift.kid_id ?? ME : kidId === ME || kids.some((k) => k.id === kidId) ? kidId! : kids.length === 0 ? ME : null;
 
   const [step, setStep] = useState<'snap' | 'details'>(gift ? 'details' : 'snap');
   const [saved, setSaved] = useState<string | null>(null);
@@ -48,12 +52,13 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
   if (!data) return null;
 
   const kidPerson = kids.find((k) => k.id === kid);
+  const mePerson = people.find((p) => p.isMe);
 
   // Who it could be from: family first (whoever gives most at the top), then
   // people typed before, like a neighbour. Me last: no thank-you note needed.
   const uses = new Map<string, number>();
   for (const g of data.received) for (const n of splitNames(g.from_name ?? '')) uses.set(n, (uses.get(n) ?? 0) + 1);
-  const family = people.filter((p) => p.id !== kid);
+  const family = people.filter((p) => (kid === ME ? !p.isMe : p.id !== kid));
   const known = new Set(people.map((p) => p.name));
   const givers: Pick<Person, 'name' | 'color'>[] = [
     ...family.filter((p) => !p.isMe),
@@ -114,13 +119,13 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!data || !kid) { setErr('Tap which kid got it.'); return; }
+    if (!data || !kid) { setErr('Tap who got it.'); return; }
     const name = title.trim();
     if (!name && !photo && !gift?.photo_path) { setErr('Say what it is, or add a photo.'); return; }
     setBusy(true);
     setErr(null);
     const job = pending.current; // still being named? Its answer is used below.
-    const fields = { kid_id: kid, title: name || null, from_name: splitNames(from).join(' & ') || null };
+    const fields = { kid_id: kid === ME ? null : kid, owner_id: kid === ME ? uid : null, title: name || null, from_name: splitNames(from).join(' & ') || null };
     try {
       if (gift) {
         must(await supabase.from('received_gifts')
@@ -143,7 +148,7 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
         });
       }
       await reload();
-      startOver(`${kidPerson?.name ?? 'Saved'}: ${name || 'photo'}${fields.from_name ? ' from ' + fields.from_name : ''}`);
+      startOver(`${kidPerson ? kidPerson.name + ': ' : ''}${name || 'Photo saved'}${fields.from_name ? ' from ' + fields.from_name : ''}`);
     } catch (x) {
       setErr(friendly(x));
     } finally {
@@ -201,15 +206,15 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
                 <span className="covered-title"><Icon name="check" size={18} stroke={3} /> {saved}</span>
               </div>
             ) : (
-              <p className="hint">Snap the present, tap who got it and who it's from. It goes on your thank-you list.</p>
+              <p className="hint">{kids.length ? "Snap the present, tap who got it and who it's from." : "Snap a present you got and tap who it's from."} It goes on your thank-you list.</p>
             )}
             {err && <div className="error" role="alert">{err}</div>}
             {photoButtons}
             <button type="button" className="link-btn" onClick={() => { setSaved(null); setErr(null); setStep('details'); }}>No photo, I'll type it</button>
             {saved && <button type="button" className="btn btn-soft btn-block" onClick={onClose}>All done</button>}
             <p className="hint center">
-              <Icon name="eyeOff" size={16} style={{ verticalAlign: '-3px' }} /> Only the people who manage a kid's list can see these.
-              {aiOn && ' Photos are sent to Claude, an AI service, to be named, so snap the present and not the kids.'}
+              <Icon name="eyeOff" size={16} style={{ verticalAlign: '-3px' }} /> {kids.length ? "Only you can see your own. A kid's are seen by whoever manages their list." : 'Only you can see these.'}
+              {aiOn && ' Photos are sent to Claude, an AI service, to be named, so snap just the present, not people.'}
             </p>
           </>
         ) : (
@@ -232,7 +237,7 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
               </span>
             </label>
 
-            <div className="field">
+            {kids.length > 0 && <div className="field">
               <span className="label">Who got it?</span>
               <div className="who-pick" role="radiogroup" aria-label="Who got it">
                 {kids.map((k) => (
@@ -240,8 +245,11 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
                     <Avatar name={k.name} color={k.color} size={36} /><span>{k.name}</span>
                   </button>
                 ))}
+                <button type="button" role="radio" aria-checked={kid === ME} onClick={() => { setKid(ME); setErr(null); }}>
+                  <Avatar name={mePerson?.name ?? 'Me'} color={mePerson?.color ?? '#EDE8FF'} size={36} /><span>Me</span>
+                </button>
               </div>
-            </div>
+            </div>}
 
             <div className="field">
               <span className="label">Who's it from?</span>
@@ -267,14 +275,14 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
                 </label>
                 <label className="field">
                   <span className="label">Note <small className="optional">(optional)</small></span>
-                  <input className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`What ${kidPerson?.name ?? 'they'} said about it…`} />
+                  <input className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={kidPerson ? `What ${kidPerson.name} said about it…` : 'What you love about it…'} />
                 </label>
               </>
             )}
 
             {err && <div className="error" role="alert">{err}</div>}
             <button className={'btn btn-primary btn-block' + (!gift && kid ? ' sticky-bottom' : '')} disabled={busy || !kid}>
-              {busy ? 'Saving…' : gift ? 'Save' : kidPerson ? `Add to ${possessive(kidPerson.name)} thank-yous` : 'Tap who got it'}
+              {busy ? 'Saving…' : gift ? 'Save' : kidPerson ? `Add to ${possessive(kidPerson.name)} thank-yous` : kid ? 'Add to my thank-yous' : 'Tap who got it'}
             </button>
             {gift && (
               <button type="button" className="btn btn-danger btn-block" disabled={busy} onClick={remove}><Icon name="trash" /> Remove this gift</button>
