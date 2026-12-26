@@ -220,14 +220,20 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
         ) : (
           <form className="list" style={{ gap: 16 }} onSubmit={save}>
             <h2 style={{ fontSize: 24, paddingRight: 48 }}>{gift ? 'Change this gift' : 'New gift'}</h2>
-            {(photo || gift?.photo_path) && (
+            {gift?.photo_path && (
               <div className="big-img gift-photo">{picture && <img src={picture} alt="The present" />}</div>
             )}
 
-            <label className="field">
-              <span className="label">What is it?</span>
-              <input className="input" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
-                placeholder={naming === 'looking' ? 'Boxy is having a look…' : 'e.g. Toy truck'} enterKeyHint="done" />
+            <div className="field">
+              {/* A new photo sits beside the name, so the whole form fits on most phones. */}
+              <div className="gift-what">
+                {photo && <img className="gift-thumb" src={photo.url} alt="The present" />}
+                <label className="field">
+                  <span className="label">What is it?</span>
+                  <input className="input" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
+                    placeholder={naming === 'looking' ? 'Boxy is having a look…' : 'e.g. Toy truck'} enterKeyHint="done" />
+                </label>
+              </div>
               <span className="hint" aria-live="polite">
                 {naming === 'looking' && !title ? <><Boxy size={22} mood="peek" /> No need to wait. Boxy adds the name if you save first.</>
                   : naming === 'named' ? 'Boxy named this from the photo. Change it if it\'s off.'
@@ -235,7 +241,7 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
                       : naming === 'limit' && !title ? 'Boxy has named a lot of photos today. Type this one, or let the photo remind you.'
                         : photo && !title ? 'You can leave this blank. The photo will remind you.' : null}
               </span>
-            </label>
+            </div>
 
             {kids.length > 0 && <div className="field">
               <span className="label">Who got it?</span>
@@ -281,7 +287,7 @@ export function GiftLogSheet({ gift, kidId, onClose }: { gift?: ReceivedGift; ki
             )}
 
             {err && <div className="error" role="alert">{err}</div>}
-            <button className={'btn btn-primary btn-block' + (!gift && kid ? ' sticky-bottom' : '')} disabled={busy || !kid}>
+            <button className="btn btn-primary btn-block" disabled={busy || !kid}>
               {busy ? 'Saving…' : gift ? 'Save' : kidPerson ? `Add to ${possessive(kidPerson.name)} thank-yous` : kid ? 'Add to my thank-yous' : 'Tap who got it'}
             </button>
             {gift && (
