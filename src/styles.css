@@ -493,6 +493,9 @@ html.big-text { zoom: 1.15; }
 .file-btn:focus-within { outline: 3px solid var(--grape-text); outline-offset: 2px; }
 .file-btn.is-busy { opacity: .55; }
 .gift-photo { background: var(--surface); height: min(20vh, 170px); }
+.gift-what { display: flex; align-items: flex-end; gap: 12px; }
+.gift-what .field { flex: 1; min-width: 0; }
+.gift-thumb { width: 84px; height: 84px; flex-shrink: 0; border-radius: 18px; object-fit: cover; background: var(--surface); }
 .hint .boxy { vertical-align: -5px; }
 .thanks-row { display: flex; align-items: center; gap: 6px; }
 .thanks-main { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; color: inherit; }
