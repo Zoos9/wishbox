@@ -77,6 +77,9 @@ img { display: block; }
 .top-sub { font-size: 14px; font-weight: 700; color: var(--muted); }
 .hero { margin: calc(-18px - var(--safe-t)) -18px 0; padding: calc(20px + var(--safe-t)) 18px 20px; border-radius: 0 0 30px 30px; display: flex; flex-direction: column; gap: 14px; }
 .hero .top-sub { color: var(--hero-sub); }
+/* "Edit list" under a list's name: small to look at, still a full-size tap. */
+.edit-list { align-self: flex-start; position: relative; margin-top: 8px; border: 0; border-radius: 12px; padding: 7px 12px; background: var(--surface); color: var(--ink); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.edit-list::after { content: ''; position: absolute; inset: -6px; }
 .icon-btn { width: 44px; height: 44px; border-radius: 14px; border: 0; background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* ---------- buttons ---------- */

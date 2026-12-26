@@ -6,6 +6,8 @@ import { back, go } from '../lib';
 import { copySigninPass } from '../pass';
 import { getAppearance, setAppearance } from '../appearance';
 import type { Appearance } from '../appearance';
+import { EditListSheet } from './EditListSheet';
+import type { Person } from '../types';
 
 const BIG_TEXT = 'wishbox-big-text';
 export function bigText(): boolean {
@@ -25,6 +27,7 @@ export function Family() {
   const { data, me, session, reload, toast, switchFamily, people } = useStore();
   const [confirmEl, confirm] = useConfirm();
   const [memberFor, setMemberFor] = useState<{ id: string; name: string } | null>(null);
+  const [editKid, setEditKid] = useState<Person | null>(null);
   const [name, setName] = useState(me?.display_name ?? '');
   const [color, setColor] = useState(me?.color ?? '#FFC94A');
   const [birthday, setBirthday] = useState(me?.birthday ?? '');
@@ -148,11 +151,14 @@ export function Family() {
         <section className="card">
           <div className="section-head" style={{ marginBottom: 6 }}><h2 style={{ fontSize: 20 }}>Kids</h2><span>{kids.length}</span></div>
           {kids.map((k) => (
-            <a key={k.key} href={`#/k/${k.id}`} className="member-row" style={{ textDecoration: 'none', color: 'inherit' }}>
-              <Avatar name={k.name} color={k.color} size={38} />
-              <div className="grow"><b>{k.name}</b>{k.managed && <div className="hint" style={{ fontSize: 14 }}>You manage this list</div>}</div>
-              <Icon name="back" style={{ transform: 'rotate(180deg)' }} />
-            </a>
+            <div key={k.key} className="member-row">
+              <a href={`#/k/${k.id}`} className="row grow" style={{ textDecoration: 'none', color: 'inherit', gap: 12 }}>
+                <Avatar name={k.name} color={k.color} size={38} />
+                <div className="grow"><b>{k.name}</b>{k.managed && <div className="hint" style={{ fontSize: 14 }}>You manage this list</div>}</div>
+                {!k.managed && <Icon name="back" style={{ transform: 'rotate(180deg)' }} />}
+              </a>
+              {k.managed && <button type="button" className="btn btn-small btn-white" aria-label={`Edit ${k.name}'s list`} onClick={() => setEditKid(k)}>Edit</button>}
+            </div>
           ))}
           <p className="hint" style={{ margin: '6px 0 10px' }}>Kids without a phone get a list that their parents run. Parents can see what's claimed so nobody doubles up.</p>
           <button className="btn btn-soft btn-block" onClick={() => go('kid/new')}><Icon name="plus" /> Add a kid</button>
@@ -206,6 +212,7 @@ export function Family() {
           <button className="btn btn-danger btn-block" onClick={() => { const m = memberFor; setMemberFor(null); removeMember(m.id, m.name); }}>Remove from the family</button>
         </Sheet>
       )}
+      {editKid && <EditListSheet person={editKid} onClose={() => setEditKid(null)} />}
       {confirmEl}
     </>
   );

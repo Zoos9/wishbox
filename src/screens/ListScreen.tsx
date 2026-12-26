@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { Avatar, Boxy, Empty, Header, Icon, Nav } from '../components/ui';
 import { ItemCard } from '../components/ItemCard';
 import { ClaimSheet } from './ClaimSheet';
+import { EditListSheet } from './EditListSheet';
 import { OffListSheet } from './OffListSheet';
 import { ageOn, back, daysUntilChristmas, go, itemState, nextBirthday, possessive, queryParam, shortDate } from '../lib';
 import { BDAY_WINDOW, OCCASION_LABEL, offListOf } from '../needs';
@@ -27,6 +28,8 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
   const [kidMode, setKidMode] = useState(false);
   // Logging (true) or changing a gift for this person that isn't on their list.
   const [offList, setOffList] = useState<OffListGift | true | null>(null);
+  // Renaming, emptying or deleting the list itself.
+  const [editing, setEditing] = useState(false);
   // Just added a wish: scroll to it and make it glow.
   const [fresh] = useState(() => queryParam('new'));
   useEffect(() => {
@@ -122,6 +125,9 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
             <div className="top-text">
               <h1 style={{ fontSize: 26 }}>{title}</h1>
               {sub && <span className="top-sub">{sub}</span>}
+              {canEdit && !kidMode && (
+                <button type="button" className="edit-list" onClick={() => setEditing(true)}><Icon name="edit" size={16} stroke={2.4} /> Edit list</button>
+              )}
             </div>
             {theme === 'christmas' && <Boxy size={60} outfit="santa" mood={mine ? 'shy' : 'happy'} />}
             {theme === 'anytime' && <Boxy size={56} />}
@@ -305,6 +311,7 @@ export function ListScreen({ kind, id }: { kind: 'u' | 'k'; id: string }) {
       <Nav active={mine && kind === 'u' ? 'me' : 'home'}
         add={person.shielded ? 'add' : kind === 'k' && person.managed ? `add?kid=${id}` : null} />
       {claiming && <ClaimSheet item={claiming} onClose={() => setClaiming(null)} canEdit={canEdit} />}
+      {editing && <EditListSheet person={person} onClose={() => setEditing(false)} />}
       {offList && <OffListSheet person={person} gift={offList === true ? undefined : offList} onClose={() => setOffList(null)} />}
     </>
   );
